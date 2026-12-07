@@ -1,0 +1,48 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-graphite-dark: #3f3f46;
+  --color-graphite-light: #71717a;
+  --font-display: "Space Grotesk", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+@layer base {
+  :root {
+    --graphite-primary: #3f3f46;
+    --graphite-secondary: #71717a;
+    color-scheme: light;
+  }
+
+  .dark {
+    color-scheme: dark;
+  }
+
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    background-color: #ffffff;
+    overscroll-behavior-y: none;
+  }
+
+  html.dark {
+    background-color: #09090b;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100svh;
+    background-color: #ffffff;
+    color: #3f3f46;
+    overscroll-behavior-y: none;
+    transition: background-color 260ms ease, color 260ms ease;
+  }
+
+  .dark body {
+    background-color: #09090b;
+    color: #f4f4f5;
+  }
+}

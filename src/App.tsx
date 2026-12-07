@@ -1,0 +1,22 @@
+import Navbar from './components/layout/Navbar';
+import Hero from './components/sections/Hero';
+import AboutSection from './components/sections/AboutSection';
+import EducationSection from './components/sections/EducationSection';
+import JourneyTimeline from './components/sections/JourneyTimeline';
+import { ThemeProvider } from './context/ThemeContext';
+
+export default function App() {
+  return (
+    <ThemeProvider>
+      <div className="min-h-[100svh] w-full bg-white text-[#3f3f46] dark:bg-[#09090b] dark:text-zinc-100">
+        <Navbar />
+        <main>
+          <Hero />
+          <AboutSection />
+          <EducationSection />
+          <JourneyTimeline />
+        </main>
+      </div>
+    </ThemeProvider>
+  );
+}

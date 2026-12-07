@@ -1,0 +1,417 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ArrowDown, ChevronDown } from 'lucide-react';
+import AeroShards from '../reactbits/AeroShards';
+import TechText from '../reactbits/TechText';
+import CircularText from '../journey/CircularText';
+import JourneyScene from '../journey/JourneyScene';
+import { useTheme } from '../../context/ThemeContext';
+import { GRAPHITE_COLORS } from '../../data/profile';
+import { JOURNEY, JOURNEY_NODE_T } from '../../data/journey';
+
+/* ------------------------------------------------------------------ */
+/* Small hooks                                                         */
+/* ------------------------------------------------------------------ */
+
+function useIsDesktop(breakpoint = 1024) {
+  const [isDesktop, setIsDesktop] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= breakpoint : true,
+  );
+
+  useEffect(() => {
+    const mq = window.matchMedia(`(min-width: ${breakpoint}px)`);
+    const update = () => setIsDesktop(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, [breakpoint]);
+
+  return isDesktop;
+}
+
+function usePrefersReducedMotion() {
+  const [reduced, setReduced] = useState(false);
+
+  useEffect(() => {
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const update = () => setReduced(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
+
+  return reduced;
+}
+
+/* ------------------------------------------------------------------ */
+/* Section                                                             */
+/* ------------------------------------------------------------------ */
+
+export default function JourneyTimeline() {
+  const { isDark } = useTheme();
+  const isDesktop = useIsDesktop(1024);
+  const reducedMotion = usePrefersReducedMotion();
+
+  const trackRef = useRef<HTMLDivElement | null>(null);
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const progressRef = useRef(0);
+  const startedRef = useRef(false);
+
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [started, setStarted] = useState(false);
+  const [bgFailed, setBgFailed] = useState(false);
+
+  /* --- scroll → progress ------------------------------------------ */
+  useEffect(() => {
+    let raf = 0;
+
+    const update = () => {
+      const track = trackRef.current;
+      if (!track) return;
+      const rect = track.getBoundingClientRect();
+      const total = rect.height - window.innerHeight;
+      const p = total > 0 ? Math.min(1, Math.max(0, -rect.top / total)) : 0;
+      progressRef.current = p;
+
+      const isStarted = p > 0.02;
+      if (isStarted !== startedRef.current) {
+        startedRef.current = isStarted;
+        setStarted(isStarted);
+      }
+    };
+
+    const onScroll = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(update);
+    };
+
+    update();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+    };
+  }, []);
+
+  /* --- drag / throw scrubbing ------------------------------------- */
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+
+    const drag = {
+      pending: false,
+      active: false,
+      pointerId: -1,
+      startX: 0,
+      startY: 0,
+      startScroll: 0,
+      lastX: 0,
+      lastT: 0,
+      velocity: 0,
+      factor: 1,
+      raf: 0,
+    };
+
+    const stopMomentum = () => {
+      if (drag.raf) cancelAnimationFrame(drag.raf);
+      drag.raf = 0;
+      drag.velocity = 0;
+    };
+
+    const onDown = (e: PointerEvent) => {
+      if ((e.target as HTMLElement | null)?.closest('a,button')) return;
+      stopMomentum();
+      const track = trackRef.current;
+      const total = track ? track.getBoundingClientRect().height - window.innerHeight : 0;
+      drag.pending = true;
+      drag.active = false;
+      drag.pointerId = e.pointerId;
+      drag.startX = e.clientX;
+      drag.startY = e.clientY;
+      drag.startScroll = window.scrollY;
+      drag.lastX = e.clientX;
+      drag.lastT = performance.now();
+      drag.velocity = 0;
+      drag.factor = total / Math.max(1, window.innerWidth * 0.6);
+      stage.setPointerCapture?.(e.pointerId);
+    };
+
+    const onMove = (e: PointerEvent) => {
+      if (!drag.pending || e.pointerId !== drag.pointerId) return;
+      const dx = e.clientX - drag.startX;
+      const dy = e.clientY - drag.startY;
+
+      if (!drag.active) {
+        if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+          drag.active = true;
+        } else if (Math.abs(dy) > 8) {
+          drag.pending = false;
+          return;
+        } else {
+          return;
+        }
+      }
+
+      const now = performance.now();
+      const dt = now - drag.lastT;
+      if (dt > 0) {
+        drag.velocity = (e.clientX - drag.lastX) / dt;
+        drag.lastX = e.clientX;
+        drag.lastT = now;
+      }
+
+      window.scrollTo({ top: drag.startScroll - dx * drag.factor, behavior: 'instant' });
+    };
+
+    const onUp = (e: PointerEvent) => {
+      if (e.pointerId !== drag.pointerId) return;
+      const wasActive = drag.active;
+      drag.pending = false;
+      drag.active = false;
+      stage.releasePointerCapture?.(e.pointerId);
+
+      if (!wasActive) return;
+
+      const step = () => {
+        const delta = -drag.velocity * drag.factor * 16;
+        window.scrollBy({ top: delta, behavior: 'instant' });
+        drag.velocity *= 0.93;
+        if (Math.abs(drag.velocity) > 0.02) {
+          drag.raf = requestAnimationFrame(step);
+        } else {
+          drag.raf = 0;
+        }
+      };
+      drag.raf = requestAnimationFrame(step);
+    };
+
+    stage.addEventListener('pointerdown', onDown);
+    stage.addEventListener('pointermove', onMove);
+    stage.addEventListener('pointerup', onUp);
+    stage.addEventListener('pointercancel', onUp);
+    stage.addEventListener('lostpointercapture', onUp);
+
+    return () => {
+      stopMomentum();
+      stage.removeEventListener('pointerdown', onDown);
+      stage.removeEventListener('pointermove', onMove);
+      stage.removeEventListener('pointerup', onUp);
+      stage.removeEventListener('pointercancel', onUp);
+      stage.removeEventListener('lostpointercapture', onUp);
+    };
+  }, []);
+
+  /* --- nav --------------------------------------------------------- */
+  const scrollToNode = useCallback((index: number) => {
+    const track = trackRef.current;
+    if (!track) return;
+    const rect = track.getBoundingClientRect();
+    const top = rect.top + window.scrollY;
+    const total = rect.height - window.innerHeight;
+    window.scrollTo({ top: top + JOURNEY_NODE_T[index] * total, behavior: 'smooth' });
+  }, []);
+
+  return (
+    <section
+      id="journey"
+      aria-label="The Journey — 2023 to present"
+      className="relative w-full overflow-clip bg-white text-[#3f3f46] transition-colors duration-300 dark:bg-[#09090b] dark:text-zinc-100"
+    >
+      {/* ---------- Heading ---------- */}
+      <div className="mx-auto w-full px-5 pt-20 pb-12 sm:px-8 md:px-10 lg:px-12 lg:pt-24 lg:pb-16 xl:px-16 2xl:px-24">
+        <div className="flex flex-col items-center gap-10 text-center lg:flex-row lg:items-center lg:justify-between lg:gap-12 lg:text-left">
+          <div className="min-w-0 w-full lg:w-[580px]">
+            <TechText
+              text="The Journey"
+              fontFamily="Space Grotesk, Inter, system-ui, sans-serif"
+              fontWeight={700}
+              fontSize={isDesktop ? 84 : 52}
+              letterSpacing={-0.04}
+              align={isDesktop ? 'left' : 'center'}
+              color={isDark ? '#f4f4f5' : GRAPHITE_COLORS.primary}
+              accentColor={GRAPHITE_COLORS.secondary}
+              reveal="letter"
+              reach={160}
+              softness={0.7}
+              lineStyle="dashed"
+              dashLength={4}
+              dashGap={2}
+              strokeWidth={1.5}
+              specks={12}
+              selection
+              draggable
+              bounce={0.4}
+              clickKick
+              sweep
+              speed={0.95}
+              intro="metrics"
+              introDuration={1.6}
+              inset={2}
+              className="h-[96px] sm:h-[116px] lg:h-[140px]"
+            />
+          </div>
+
+          <div className="shrink-0">
+            <CircularText
+              text="SCROLL TO TRAVEL  •  2023 TO PRESENT  •  "
+              size={132}
+              fontSize={12.5}
+              duration={26}
+              color={isDark ? '#a1a1aa' : GRAPHITE_COLORS.secondary}
+            >
+              <span className="flex h-11 w-11 items-center justify-center rounded-full border border-[#71717a]/35 text-[#3f3f46] dark:border-[#71717a]/40 dark:text-zinc-300">
+                <ArrowDown className="h-4 w-4" />
+              </span>
+            </CircularText>
+          </div>
+        </div>
+      </div>
+
+      {/* ---------- Scroll track ---------- */}
+      <div ref={trackRef} className="relative h-[520vh]">
+        <div
+          ref={stageRef}
+          className="sticky top-0 h-[100svh] overflow-hidden supports-[height:100lvh]:h-[100lvh]"
+          style={{ touchAction: 'pan-y' }}
+        >
+          {/* background: same AeroShards plus-marker field as the Hero */}
+          {!bgFailed && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 z-0 opacity-70 dark:opacity-90"
+            >
+              <AeroShards
+                shardColor={GRAPHITE_COLORS.primary}
+                accentColor={GRAPHITE_COLORS.secondary}
+                backgroundColor="transparent"
+                placement="full"
+                material="glass"
+                markers="plus"
+                count={520}
+                mouseInteraction
+                pulseOnClick={false}
+                holdToGather={false}
+                intro
+                lightMode={!isDark}
+                onError={() => setBgFailed(true)}
+              />
+            </div>
+          )}
+
+          {/* readability veil */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 z-[1] bg-gradient-to-b from-white/45 via-transparent to-white/45 dark:from-[#09090b]/45 dark:via-transparent dark:to-[#09090b]/45"
+          />
+
+          {/* 3D ribbon */}
+          <JourneyScene
+            progress={progressRef}
+            isDark={isDark}
+            reducedMotion={reducedMotion}
+            onActiveChange={setActiveIndex}
+            className="absolute inset-0 z-[2]"
+          />
+
+          {/* chapter cards */}
+          {JOURNEY.map((entry, i) => {
+            const active = i === activeIndex;
+            const sideClasses =
+              entry.side === 'left'
+                ? 'md:left-0 md:right-auto md:justify-start md:pl-10 lg:pl-16'
+                : 'md:right-0 md:left-auto md:justify-end md:pr-10 lg:pr-16';
+
+            return (
+              <div
+                key={entry.year}
+                aria-hidden={!active}
+                className={`pointer-events-none absolute inset-x-0 bottom-16 left-0 right-0 z-[4] flex items-center justify-center px-5 transition-all duration-500 ease-out md:inset-y-0 md:bottom-auto md:h-full md:w-[46%] md:px-0 ${sideClasses} ${
+                  active
+                    ? 'translate-x-0 opacity-100'
+                   : entry.side === 'left'
+                      ? '-translate-x-10 opacity-0'
+                      : 'translate-x-10 opacity-0'
+                }`}
+              >
+                <div
+                  className={`pointer-events-auto w-full max-w-md rounded-xl border border-[#71717a]/25 bg-white/70 p-4 shadow-sm backdrop-blur-md transition-transform duration-500 ease-out sm:p-6 dark:border-[#71717a]/25 dark:bg-[#09090b]/60 md:p-7 ${
+                    active ? 'translate-y-0' : 'translate-y-3'
+                  }`}
+                >
+                  <div className="flex items-center gap-3 font-[var(--font-mono)] text-[11px] font-medium tracking-[0.18em] uppercase text-[#71717a] dark:text-zinc-400">
+                    <span>{entry.year}</span>
+                    <span aria-hidden="true" className="h-px w-6 bg-[#71717a]/40" />
+                    <span>{entry.title}</span>
+                  </div>
+
+                  <p className="mt-3 font-[var(--font-display)] text-lg font-bold tracking-tight text-[#3f3f46] sm:mt-4 sm:text-2xl dark:text-zinc-100">
+                    {entry.lead}
+                  </p>
+
+                  <div className="mt-2.5 space-y-2.5 text-[13px] leading-relaxed text-[#71717a] sm:mt-3 sm:space-y-3 sm:text-sm dark:text-zinc-400">
+                    {entry.body.map((paragraph) => (
+                      <p key={paragraph.slice(0, 32)}>{paragraph}</p>
+                    ))}
+                  </div>
+
+                  <p className="mt-3 border-t border-[#71717a]/20 pt-3 font-[var(--font-display)] text-sm font-semibold tracking-tight text-[#3f3f46] sm:mt-4 sm:pt-4 sm:text-base dark:border-[#71717a]/20 dark:text-zinc-200">
+                    {entry.closing}
+                  </p>
+                </div>
+              </div>
+            );
+          })}
+
+          {/* chapter rail (desktop) */}
+          <nav
+            aria-label="Journey chapters"
+            className="absolute top-1/2 right-7 z-[5] hidden -translate-y-1/2 flex-col gap-4 md:flex"
+          >
+            {JOURNEY.map((entry, i) => {
+              const active = i === activeIndex;
+              return (
+                <button
+                  key={entry.year}
+                  type="button"
+                  onClick={() => scrollToNode(i)}
+                  aria-label={`Go to ${entry.year} — ${entry.title}`}
+                  className="group flex items-center gap-3 focus:outline-none"
+                >
+                  <span
+                    className={`font-[var(--font-mono)] text-[11px] tracking-[0.14em] transition-colors duration-300 ${
+                      active
+                        ? 'text-[#3f3f46] dark:text-zinc-200'
+                        : 'text-[#71717a]/70 group-hover:text-[#71717a] dark:text-zinc-500 dark:group-hover:text-zinc-400'
+                    }`}
+                  >
+                    {entry.year}
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className={`h-[2px] rounded-full transition-all duration-300 ${
+                      active
+                        ? 'w-6 bg-[#3f3f46] dark:bg-zinc-200'
+                        : 'w-3.5 bg-[#71717a]/50 group-hover:bg-[#71717a] dark:bg-zinc-600 dark:group-hover:bg-zinc-400'
+                    }`}
+                  />
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* scroll hint */}
+          <div
+            aria-hidden="true"
+            className={`pointer-events-none absolute bottom-6 left-1/2 z-[5] flex -translate-x-1/2 items-center gap-2 whitespace-nowrap font-[var(--font-mono)] text-[11px] tracking-[0.16em] uppercase text-[#71717a] transition-opacity duration-500 dark:text-zinc-500 ${
+              started ? 'opacity-0' : 'opacity-100'
+            }`}
+          >
+            <ChevronDown className="h-3.5 w-3.5 animate-bounce" />
+            <span>Scroll to travel</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
