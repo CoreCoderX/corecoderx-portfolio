@@ -61,8 +61,10 @@ export default function JourneyTimeline() {
   const [activeIndex, setActiveIndex] = useState(0);
   const [started, setStarted] = useState(false);
   const [bgFailed, setBgFailed] = useState(false);
-  // Expertise title enters during the buffer pass; content resolves in as it rises.
-  const [expertise, setExpertise] = useState({ on: false, cat: -1, entrance: 0, exit: 0 });
+  // Expertise takes over after the buffer pass: the title rises and lands
+  // first, then the deck/shelf assemble, and only then does scrolling step
+  // through the categories.
+  const [expertise, setExpertise] = useState({ on: false, cat: -1, entrance: 0, content: 0 });
 
   /* --- scroll → progress ------------------------------------------ */
   useEffect(() => {
@@ -82,17 +84,22 @@ export default function JourneyTimeline() {
         setStarted(isStarted);
       }
 
-      // Start the title only after the scene's full camera travel has cleared
-      // the Buffer Stop (TRAVEL_END is 0.68); then move it into its final slot.
-      const entrance = Math.min(1, Math.max(0, (p - 0.68) / 0.10));
-      const exit = Math.min(1, Math.max(0, (p - 0.78) / 0.08));
-      const exOn = p > 0.68;
+      // The scene's wash has covered the frame by ~0.655, just after the
+      // camera clears the Buffer Stop. Give the title its own stretch to
+      // rise into place, then a short beat for the deck/shelf, then start
+      // the category sequence — so the title never moves while cards flip.
+      const entrance = Math.min(1, Math.max(0, (p - 0.66) / 0.10));
+      const content = Math.min(1, Math.max(0, (p - 0.78) / 0.04));
+      const exOn = p > 0.66;
       const exCat =
-        p > 0.705 ? Math.min(5, Math.floor(((p - 0.705) / 0.295) * 6)) : -1;
+        p > 0.84 ? Math.min(5, Math.floor(((p - 0.84) / 0.16) * 6)) : -1;
       setExpertise((prev) =>
-        prev.on === exOn && prev.cat === exCat && Math.abs(prev.entrance - entrance) < 0.012 && Math.abs(prev.exit - exit) < 0.012
+        prev.on === exOn &&
+        prev.cat === exCat &&
+        Math.abs(prev.entrance - entrance) < 0.012 &&
+        Math.abs(prev.content - content) < 0.012
           ? prev
-          : { on: exOn, cat: exCat, entrance, exit },
+          : { on: exOn, cat: exCat, entrance, content },
       );
     };
 
@@ -334,7 +341,7 @@ export default function JourneyTimeline() {
           <ExpertiseStage
             visible={expertise.on}
             entrance={expertise.entrance}
-            exit={expertise.exit}
+            content={expertise.content}
             active={expertise.cat}
             isDark={isDark}
             reducedMotion={reducedMotion}

@@ -28,8 +28,9 @@ const RIBBON_POINTS = [
   new THREE.Vector3(0, 2.1, -58.5), // straight, dead ahead
   new THREE.Vector3(0, 2.1, -64), // the path keeps straightening
   new THREE.Vector3(0, 2.1, -69.2), // straight through the Buffer Stop
-  // End just beyond the buffer so there is no empty post-buffer travel.
-  new THREE.Vector3(0, 2.1, -69.2),
+  // Keep travelling after the stop so the camera really clears it before
+  // the wash hands the frame over to the Expertise stage.
+  new THREE.Vector3(0, 2.1, -74),
 ];
 
 const RIBBON_HALF_WIDTH = 0.62;
@@ -37,10 +38,11 @@ const RIBBON_THICKNESS = 0.06;
 const RING_RADIUS = 1.5;
 const CAMERA_HEIGHT = 1.12;
 
-/** Where the Buffer Stop stands — bolted down ON the path, near its end. */
+/** Where the Buffer Stop stands — bolted down ON the path. */
 const BUFFER_POS = new THREE.Vector3(0, 2.1, -68.5);
-/** Progress at which the camera has fully passed through the buffer stop;
- *  the Expertise stage assembles in place right after (wash 0.62–0.65). */
+/** Scroll progress at which the camera reaches the end of the path (a few
+ *  metres beyond the buffer stop). The wash only begins once the stop has
+ *  actually been crossed, then the Expertise stage takes over. */
 const TRAVEL_END = 0.68;
 
 const BASE_COLOR = new THREE.Color(GRAPHITE_COLORS.primary);
@@ -639,6 +641,13 @@ export default function JourneyScene({
     );
     curve.arcLengthDivisions = 900;
 
+    // Scroll progress where the first-person camera physically crosses the
+    // buffer-stop plane. The wash starts there (not before) so the viewer
+    // travels through the stop, then the overlay resolves.
+    const bufferP = findU(curve, BUFFER_POS) * TRAVEL_END;
+    const washStart = bufferP;
+    const washEnd = Math.min(0.679, bufferP + 0.016);
+
     const nodeUs = JOURNEY_NODE_T.map((_, i) => findU(curve, RIBBON_POINTS[i + 1]));
 
     /* --- ribbon --------------------------------------------------- */
@@ -1002,9 +1011,9 @@ export default function JourneyScene({
       buffer.lights[0].intensity = (dark ? 5 : 2.4) * pulse;
       buffer.lights[1].intensity = (dark ? 6 : 2.8) * pulse;
 
-      /* --- the wash: solid as the camera enters the buffer stop, then
-         released to reveal Expertise assembled in the same stage -------- */
-      const wash = THREE.MathUtils.smoothstep(u, 0.62, 0.65);
+      /* --- the wash: held back until the camera is through the buffer stop,
+         then released to reveal Expertise assembled in the same stage ----- */
+      const wash = THREE.MathUtils.smoothstep(u, washStart, washEnd);
       if (fadeRef?.current) fadeRef.current.style.opacity = '0';
       renderer.domElement.style.opacity = String(1 - wash);
 

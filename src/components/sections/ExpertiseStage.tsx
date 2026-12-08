@@ -16,11 +16,13 @@ interface ExpertiseStageProps {
   active: number;
   isDark: boolean;
   reducedMotion: boolean;
+  /** 0..1 — the title rising and settling into its final slot. */
   entrance: number;
-  exit: number;
+  /** 0..1 — the deck/shelf assembling only after the title has landed. */
+  content: number;
 }
 
-export default function ExpertiseStage({ visible, active, isDark, reducedMotion, entrance, exit }: ExpertiseStageProps) {
+export default function ExpertiseStage({ visible, active, isDark, reducedMotion, entrance, content }: ExpertiseStageProps) {
   const wide = useIsDesktop(1024);
   const swapRef = useRef<CardSwapHandle | null>(null);
   const frontRef = useRef(0);
@@ -62,25 +64,23 @@ export default function ExpertiseStage({ visible, active, isDark, reducedMotion,
       <div
         className="absolute inset-x-0 z-10 px-5 sm:px-8 md:px-10 lg:px-12 xl:px-16 2xl:px-24"
         style={{
-          top: wide ? `${5 + (1 - entrance) * 39}%` : `${5 + (1 - entrance) * 39}%`,
-          transform: wide ? undefined : `translateY(${-exit * 145}%)`,
-          opacity: wide ? 1 : 1 - exit,
-          transition: 'top 80ms linear, transform 80ms linear, opacity 100ms linear',
+          top: `${5 + (1 - entrance) * 39}%`,
+          transition: 'top 80ms linear',
         }}
       >
-        <div className={`mx-auto max-w-7xl transition-all duration-300 ${entrance < 0.35 ? 'expertise-title-centered' : ''}`}>
+        <div className="mx-auto max-w-7xl">
           <SectionHeading title="Expertise" />
         </div>
       </div>
 
       <div
-        className="absolute inset-x-0 top-[16%] bottom-0 mx-auto max-w-[1600px] px-3 pb-3 sm:px-8 sm:pb-8 md:px-10 lg:top-[18%] lg:px-12 lg:pb-8 xl:px-16 2xl:px-24"
+        className="absolute inset-x-0 bottom-0 mx-auto max-w-[1600px] px-3 pb-3 sm:px-8 sm:pb-8 md:px-10 lg:px-12 lg:pb-8 xl:px-16 2xl:px-24"
         style={{
-          top: wide ? '18%' : `${16 - exit * 14}%`,
-          opacity: Math.max(0, Math.min(1, (entrance - 0.43) / 0.57)),
-          transform: `translateY(${(1 - Math.max(0, Math.min(1, (entrance - 0.43) / 0.57))) * 24}px)`,
-          transition: 'top 80ms linear, opacity 220ms linear, transform 220ms linear',
-          pointerEvents: entrance > 0.8 ? 'auto' : 'none',
+          top: wide ? '18%' : '16%',
+          opacity: content,
+          transform: `translateY(${(1 - content) * 24}px)`,
+          transition: 'opacity 220ms linear, transform 220ms linear',
+          pointerEvents: content > 0.8 ? 'auto' : 'none',
         }}
       >
         <div className="grid h-full min-h-0 grid-rows-[minmax(0,1.15fr)_minmax(0,0.85fr)] gap-1 lg:grid-rows-none lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:items-center lg:gap-10 xl:gap-16">
@@ -142,7 +142,6 @@ export default function ExpertiseStage({ visible, active, isDark, reducedMotion,
           filter: none;
           transform: translateY(-4px) scale(1.14);
         }
-        .expertise-title-centered, .expertise-title-centered > div { align-items: center !important; text-align: center !important; }
       `}</style>
     </div>
   );

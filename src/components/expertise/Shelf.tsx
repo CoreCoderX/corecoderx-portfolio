@@ -108,14 +108,52 @@ export default function Shelf({ category, assembled, isDark, reducedMotion = fal
       className="relative mx-auto aspect-square w-[min(100%,40svh)] lg:w-[min(100%,440px)]"
       aria-hidden={!assembled}
     >
+      {/* ---------- wall the unit is mounted on ---------- */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -inset-2 z-0 overflow-hidden rounded-[22px] border sm:-inset-4"
+        style={{
+          borderColor: isDark ? 'rgba(113,113,122,0.42)' : 'rgba(113,113,122,0.34)',
+          backgroundColor: isDark ? '#101013' : '#e9e9ec',
+          backgroundImage: isDark
+            ? [
+                'radial-gradient(120% 85% at 50% -5%, rgba(255,255,255,0.12) 0%, rgba(255,255,255,0) 44%)',
+                'repeating-linear-gradient(0deg, rgba(0,0,0,0.5) 0 1px, transparent 1px 52px)',
+                'repeating-linear-gradient(91deg, rgba(255,255,255,0.022) 0 1px, transparent 1px 7px)',
+                'linear-gradient(180deg, #1a1a1e 0%, #0b0b0e 100%)',
+              ].join(',')
+            : [
+                'radial-gradient(120% 85% at 50% -5%, rgba(255,255,255,0.95) 0%, rgba(255,255,255,0.28) 40%, rgba(113,113,122,0.14) 100%)',
+                'repeating-linear-gradient(0deg, rgba(63,63,70,0.075) 0 1px, transparent 1px 52px)',
+                'repeating-linear-gradient(91deg, rgba(255,255,255,0.4) 0 1px, transparent 1px 7px)',
+                'linear-gradient(180deg, #f4f4f6 0%, #dfdfe3 100%)',
+              ].join(','),
+          boxShadow: isDark
+            ? 'inset 0 2px 6px rgba(255,255,255,0.05), inset 0 -26px 52px rgba(0,0,0,0.62), inset 0 0 70px rgba(0,0,0,0.42), 0 34px 70px -42px rgba(0,0,0,0.9)'
+            : 'inset 0 2px 6px rgba(255,255,255,0.9), inset 0 -26px 52px rgba(63,63,70,0.1), inset 0 0 70px rgba(113,113,122,0.12), 0 34px 70px -42px rgba(63,63,70,0.55)',
+        }}
+      />
+
       {/* ---------- boards and decor ---------- */}
       <svg
         viewBox={`0 0 ${BOX} ${BOX}`}
-        className={`absolute inset-0 h-full w-full transition-[opacity,transform] duration-700 ease-out ${
+        className={`absolute inset-0 z-[1] h-full w-full transition-[opacity,transform] duration-700 ease-out ${
           assembled ? 'scale-100 opacity-100' : reducedMotion ? 'scale-100 opacity-0' : 'scale-[0.95] opacity-0'
         }`}
         style={{ transitionDelay: t(60) }}
       >
+        <defs>
+          <filter id="shelf-board-shadow" x="-20%" y="-60%" width="140%" height="240%">
+            <feDropShadow
+              dx="0"
+              dy="6"
+              stdDeviation="5"
+              floodColor={isDark ? '#000000' : '#71717a'}
+              floodOpacity={isDark ? 0.5 : 0.26}
+            />
+          </filter>
+        </defs>
+
         {/* boards (staggered assemble) */}
         {[
           { x: 104, y: 104, w: 333 },
@@ -126,6 +164,7 @@ export default function Shelf({ category, assembled, isDark, reducedMotion = fal
         ].map((b, i) => (
           <g
             key={`${b.x}-${b.y}`}
+            filter="url(#shelf-board-shadow)"
             style={{
               transition: `opacity 480ms ease ${t(140 + i * 90)}, transform 480ms ease ${t(140 + i * 90)}`,
               opacity: assembled ? 1 : 0,
@@ -143,6 +182,15 @@ export default function Shelf({ category, assembled, isDark, reducedMotion = fal
               stroke={p.boardStroke}
               strokeWidth="1.6"
               style={{ transition: 'fill 300ms ease, stroke 300ms ease' }}
+            />
+            <rect
+              x={b.x + 2}
+              y={b.y + 1.2}
+              width={Math.max(0, b.w - 4)}
+              height="1.8"
+              rx="0.9"
+              fill={isDark ? 'rgba(255,255,255,0.09)' : 'rgba(255,255,255,0.72)'}
+              style={{ transition: 'fill 300ms ease' }}
             />
           </g>
         ))}
