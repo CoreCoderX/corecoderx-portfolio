@@ -650,7 +650,14 @@ export default function JourneyScene({
     const nodeUs = JOURNEY_NODE_T.map((_, i) => findU(curve, RIBBON_POINTS[i + 1]));
 
     /* --- ribbon --------------------------------------------------- */
-    const ribbonGeo = buildRibbon(curve, 620, RIBBON_HALF_WIDTH, RIBBON_THICKNESS);
+    // The visible track terminates at the buffer stop — the camera still
+    // travels a little past it for the pass-through, but no road is drawn
+    // beyond the stop.
+    const ribbonPoints = RIBBON_POINTS.slice(0, -2).map((p) => p.clone());
+    ribbonPoints.push(BUFFER_POS.clone());
+    const ribbonCurve = new THREE.CatmullRomCurve3(ribbonPoints, false, 'centripetal', 0.5);
+    ribbonCurve.arcLengthDivisions = 900;
+    const ribbonGeo = buildRibbon(ribbonCurve, 620, RIBBON_HALF_WIDTH, RIBBON_THICKNESS);
     const ribbonMat = new THREE.ShaderMaterial({
       vertexShader: RIBBON_VERT,
       fragmentShader: RIBBON_FRAG,
@@ -913,9 +920,13 @@ export default function JourneyScene({
       // match what you see
       const camU = Math.min(u / TRAVEL_END, 1);
       curve.getPointAt(camU, tmpPos);
-      curve.getPointAt(Math.min(camU + 0.065, 1), tmpAhead);
-      curve.getTangentAt(camU, tmpTan);
-      curve.getTangentAt(Math.min(camU + 0.02, 1), tmpTan2);
+      // Look ahead by a fixed world distance, not by curve parameter — at the
+      // end of the path a parameter-based look target collapses onto the
+      // camera and points the view at the floor.
+      const tanU = Math.min(camU, 0.997);
+      curve.getTangentAt(tanU, tmpTan);
+      tmpAhead.copy(tmpPos).addScaledVector(tmpTan, 5.5);
+      curve.getTangentAt(Math.min(tanU + 0.02, 0.997), tmpTan2);
 
       const sway = reduced ? 0 : 1;
       const swayX = Math.sin(time * 0.5) * 0.05 * sway;

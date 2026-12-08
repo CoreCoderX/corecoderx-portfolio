@@ -45,7 +45,7 @@ export default function ExpertiseStage({ visible, active, isDark, reducedMotion,
       const back = (frontRef.current - desired + len) % len;
       if (fwd <= back) swapRef.current?.next();
       else swapRef.current?.prev();
-      swapTimerRef.current = window.setTimeout(step, 150);
+      swapTimerRef.current = window.setTimeout(step, 280);
     };
     step();
     return () => {
@@ -61,29 +61,31 @@ export default function ExpertiseStage({ visible, active, isDark, reducedMotion,
         visible ? 'opacity-100' : 'pointer-events-none opacity-0'
       }`}
     >
-      <div className="flex h-full w-full flex-col px-5 pt-20 sm:px-8 md:px-10 lg:px-12 lg:pt-24 xl:px-16 2xl:px-24">
-        {/* Title settles into the same top rhythm as About / Education. */}
-        <div
-          className="shrink-0 will-change-transform"
-          style={{
-            transform: `translateY(${(1 - entrance) * 32}vh)`,
-            transition: 'transform 80ms linear',
-          }}
-        >
-          <SectionHeading title="Expertise" />
-        </div>
+      {/* Title — absolutely positioned so it never pushes the content down. */}
+      <div
+        className="absolute inset-x-0 z-10 px-5 sm:px-8 md:px-10 lg:px-12 xl:px-16 2xl:px-24"
+        style={{
+          top: wide ? 96 : 80,
+          opacity: entrance,
+          transform: `translateY(${(1 - entrance) * 32}vh)`,
+          transition: 'transform 80ms linear, opacity 140ms linear',
+        }}
+      >
+        <SectionHeading title="Expertise" />
+      </div>
 
-        {/* Deck + shelf only materialise after the title has landed. */}
-        <div
-          className="mt-6 flex min-h-0 flex-1 flex-col lg:mt-10"
-          style={{
-            opacity: content,
-            transform: `translateY(${(1 - content) * 16}px)`,
-            transition: 'opacity 220ms linear, transform 220ms linear',
-            pointerEvents: content > 0.8 ? 'auto' : 'none',
-          }}
-        >
-          <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)_minmax(0,0.78fr)] gap-4 sm:gap-6 lg:flex-none lg:grid-rows-none lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:items-start lg:gap-16 xl:gap-20">
+      {/* Deck + shelf are placed independently, so the heading never shifts them. */}
+      <div
+        className="absolute inset-x-0 bottom-0 px-5 sm:px-8 md:px-10 lg:px-12 xl:px-16 2xl:px-24"
+        style={{
+          top: wide ? '18%' : '16%',
+          opacity: content,
+          transform: `translateY(${(1 - content) * 16}px)`,
+          transition: 'opacity 260ms linear, transform 260ms linear',
+          pointerEvents: content > 0.8 ? 'auto' : 'none',
+        }}
+      >
+        <div className="grid h-full min-h-0 grid-rows-[minmax(0,1fr)_minmax(0,0.78fr)] gap-4 sm:gap-6 lg:grid-rows-none lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:items-center lg:gap-16 xl:gap-20">
             <div className="flex min-h-0 h-full flex-col justify-center">
               <div className="flex min-h-0 flex-1 items-center justify-center">
                 {visible && (
@@ -99,6 +101,7 @@ export default function ExpertiseStage({ visible, active, isDark, reducedMotion,
                     autoplay={false}
                     draggable={false}
                     pauseOnHover={false}
+                    speed={0.6}
                     theme={isDark ? 'dark' : 'light'}
                     onChange={(index) => { frontRef.current = index; }}
                     className="h-full w-full"
@@ -126,7 +129,6 @@ export default function ExpertiseStage({ visible, active, isDark, reducedMotion,
             </div>
           </div>
         </div>
-      </div>
 
       {/* scoped styles: icon grey/hover rule, assemble pop, orbit accent */}
       <style>{`

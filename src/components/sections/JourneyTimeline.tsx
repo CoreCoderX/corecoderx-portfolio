@@ -84,15 +84,14 @@ export default function JourneyTimeline() {
         setStarted(isStarted);
       }
 
-      // The scene's wash has covered the frame just after the camera clears
-      // the Buffer Stop. Give the title its own stretch to rise into place,
-      // then a short beat for the deck/shelf, then start the category
-      // sequence — so the title never moves while cards flip.
+      // The wash covers the frame as the camera clears the Buffer Stop. The
+      // title rises from the middle and fades in; the deck/shelf follow it in,
+      // and category changes only begin once everything has fully landed.
       const entrance = Math.min(1, Math.max(0, (p - 0.68) / 0.10));
-      const content = Math.min(1, Math.max(0, (p - 0.80) / 0.04));
+      const content = Math.min(1, Math.max(0, (p - 0.72) / 0.08));
       const exOn = p > 0.68;
       const exCat =
-        p > 0.86 ? Math.min(5, Math.floor(((p - 0.86) / 0.13) * 6)) : -1;
+        p > 0.82 ? Math.min(5, Math.floor(((p - 0.82) / 0.17) * 6)) : -1;
       setExpertise((prev) =>
         prev.on === exOn &&
         prev.cat === exCat &&
