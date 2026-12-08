@@ -896,11 +896,13 @@ export default function JourneyScene({
 
       const target = THREE.MathUtils.clamp(progress.current, 0, 1);
 
-      // spring-damper: this lag/overshoot is the "physics" of the scroll.
+      // Spring-damper: this lag is the "physics" of the scroll. Tuned close
+      // to critical damping so the camera tracks the scroll calmly without
+      // the overshoot/jiggle that made small scroll inputs feel unstable.
       // Sub-stepped so the integration stays stable on slow frames while
       // still tracking real elapsed time.
-      const stiffness = reduced ? 150 : 68;
-      const damping = reduced ? 20 : 7.2;
+      const stiffness = reduced ? 150 : 46;
+      const damping = reduced ? 20 : 13;
       let remaining = dt;
       while (remaining > 1e-4) {
         const step = Math.min(remaining, 0.02);
