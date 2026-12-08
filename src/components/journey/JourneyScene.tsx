@@ -28,9 +28,8 @@ const RIBBON_POINTS = [
   new THREE.Vector3(0, 2.1, -58.5), // straight, dead ahead
   new THREE.Vector3(0, 2.1, -64), // the path keeps straightening
   new THREE.Vector3(0, 2.1, -69.2), // straight through the Buffer Stop
-  // Keep travelling after the stop so the camera really clears it before
-  // the wash hands the frame over to the Expertise stage.
-  new THREE.Vector3(0, 2.1, -74),
+  // End just beyond the buffer so there is no empty post-buffer travel.
+  new THREE.Vector3(0, 2.1, -69.2),
 ];
 
 const RIBBON_HALF_WIDTH = 0.62;
@@ -646,7 +645,7 @@ export default function JourneyScene({
     // travels through the stop, then the overlay resolves.
     const bufferP = findU(curve, BUFFER_POS) * TRAVEL_END;
     const washStart = bufferP;
-    const washEnd = Math.min(0.679, bufferP + 0.016);
+    const washEnd = Math.min(TRAVEL_END - 0.001, bufferP + 0.010);
 
     const nodeUs = JOURNEY_NODE_T.map((_, i) => findU(curve, RIBBON_POINTS[i + 1]));
 

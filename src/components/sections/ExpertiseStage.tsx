@@ -57,72 +57,73 @@ export default function ExpertiseStage({ visible, active, isDark, reducedMotion,
     <div
       id="expertise-stage"
       aria-hidden={!visible}
-      className={`absolute inset-0 z-[7] transition-opacity duration-500 ${
+      className={`absolute inset-0 z-[7] overflow-hidden transition-opacity duration-500 ${
         visible ? 'opacity-100' : 'pointer-events-none opacity-0'
       }`}
     >
-      <div
-        className="absolute inset-x-0 z-10 px-5 sm:px-8 md:px-10 lg:px-12 xl:px-16 2xl:px-24"
-        style={{
-          top: `${5 + (1 - entrance) * 39}%`,
-          transition: 'top 80ms linear',
-        }}
-      >
-        <div className="mx-auto max-w-7xl">
+      <div className="flex h-full w-full flex-col px-5 pt-20 sm:px-8 md:px-10 lg:px-12 lg:pt-24 xl:px-16 2xl:px-24">
+        {/* Title settles into the same top rhythm as About / Education. */}
+        <div
+          className="shrink-0 will-change-transform"
+          style={{
+            transform: `translateY(${(1 - entrance) * 32}vh)`,
+            transition: 'transform 80ms linear',
+          }}
+        >
           <SectionHeading title="Expertise" />
         </div>
-      </div>
 
-      <div
-        className="absolute inset-x-0 bottom-0 mx-auto max-w-[1600px] px-3 pb-3 sm:px-8 sm:pb-8 md:px-10 lg:px-12 lg:pb-8 xl:px-16 2xl:px-24"
-        style={{
-          top: wide ? '18%' : '16%',
-          opacity: content,
-          transform: `translateY(${(1 - content) * 24}px)`,
-          transition: 'opacity 220ms linear, transform 220ms linear',
-          pointerEvents: content > 0.8 ? 'auto' : 'none',
-        }}
-      >
-        <div className="grid h-full min-h-0 grid-rows-[minmax(0,1.15fr)_minmax(0,0.85fr)] gap-1 lg:grid-rows-none lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:items-center lg:gap-10 xl:gap-16">
-          <div className="flex min-h-0 h-full flex-col justify-center">
-            <div className="flex min-h-0 flex-1 items-center justify-center">
-              {visible && (
-                <CardSwap
-                  ref={swapRef}
-                  width={wide ? 460 : 350}
-                  height={wide ? 430 : 410}
-                  cardDistance={0}
-                  verticalDistance={wide ? 56 : 46}
-                  depth={100}
-                  skewAmount={0}
-                  visibleCards={wide ? 4 : 3}
-                  autoplay={false}
-                  draggable={false}
-                  pauseOnHover={false}
-                  theme={isDark ? 'dark' : 'light'}
-                  onChange={(index) => { frontRef.current = index; }}
-                  className="h-full w-full"
-                >
-                  {EXPERTISE.map((cat) => (
-                    <Card key={cat.id}>
-                      <div className="flex h-full flex-col p-4 sm:p-6">
-                        <div className="flex items-center gap-3 font-[var(--font-mono)] text-[11px] font-medium tracking-[0.18em] text-[#71717a] uppercase dark:text-zinc-400">
-                          <span>{cat.index}</span><span aria-hidden="true" className="h-px w-6 bg-[#71717a]/40" /><span>{String(EXPERTISE.length).padStart(2, '0')}</span>
+        {/* Deck + shelf only materialise after the title has landed. */}
+        <div
+          className="mt-6 flex min-h-0 flex-1 flex-col lg:mt-10"
+          style={{
+            opacity: content,
+            transform: `translateY(${(1 - content) * 16}px)`,
+            transition: 'opacity 220ms linear, transform 220ms linear',
+            pointerEvents: content > 0.8 ? 'auto' : 'none',
+          }}
+        >
+          <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)_minmax(0,0.78fr)] gap-4 sm:gap-6 lg:flex-none lg:grid-rows-none lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:items-start lg:gap-16 xl:gap-20">
+            <div className="flex min-h-0 h-full flex-col justify-center">
+              <div className="flex min-h-0 flex-1 items-center justify-center">
+                {visible && (
+                  <CardSwap
+                    ref={swapRef}
+                    width={wide ? 460 : 350}
+                    height={wide ? 430 : 390}
+                    cardDistance={0}
+                    verticalDistance={wide ? 56 : 42}
+                    depth={100}
+                    skewAmount={0}
+                    visibleCards={wide ? 4 : 3}
+                    autoplay={false}
+                    draggable={false}
+                    pauseOnHover={false}
+                    theme={isDark ? 'dark' : 'light'}
+                    onChange={(index) => { frontRef.current = index; }}
+                    className="h-full w-full"
+                  >
+                    {EXPERTISE.map((cat) => (
+                      <Card key={cat.id}>
+                        <div className="flex h-full flex-col p-4 sm:p-6">
+                          <div className="flex items-center gap-3 font-[var(--font-mono)] text-[11px] font-medium tracking-[0.18em] text-[#71717a] uppercase dark:text-zinc-400">
+                            <span>{cat.index}</span><span aria-hidden="true" className="h-px w-6 bg-[#71717a]/40" /><span>{String(EXPERTISE.length).padStart(2, '0')}</span>
+                          </div>
+                          <h3 className="mt-2.5 font-[var(--font-display)] text-2xl leading-tight font-bold tracking-tight text-[#3f3f46] sm:text-2xl lg:mt-3 lg:text-[28px] dark:text-zinc-100">{cat.title}</h3>
+                          <p className="mt-2 text-[15px] leading-snug text-[#71717a] sm:text-sm lg:mt-3 dark:text-zinc-400">{cat.body}</p>
+                          <div className="mt-auto flex flex-wrap gap-1.5 pt-4 sm:gap-2">
+                            {cat.icons.map((icon) => <span key={icon.id} className="cursor-default rounded-full border border-[#71717a]/25 px-2.5 py-1 font-[var(--font-mono)] text-[11.5px] tracking-[0.03em] text-[#71717a] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#71717a]/45 hover:bg-[#3f3f46]/8 hover:text-[#3f3f46] sm:text-[11px] dark:border-[#71717a]/30 dark:text-zinc-400 dark:hover:border-[#71717a]/50 dark:hover:bg-[#71717a]/15 dark:hover:text-zinc-100">{icon.label}</span>)}
+                          </div>
                         </div>
-                        <h3 className="mt-2.5 font-[var(--font-display)] text-2xl leading-tight font-bold tracking-tight text-[#3f3f46] sm:text-2xl lg:mt-3 lg:text-[28px] dark:text-zinc-100">{cat.title}</h3>
-                        <p className="mt-2 text-[15px] leading-snug text-[#71717a] sm:text-sm lg:mt-3 dark:text-zinc-400">{cat.body}</p>
-                        <div className="mt-auto flex flex-wrap gap-1.5 pt-4 sm:gap-2">
-                          {cat.icons.map((icon) => <span key={icon.id} className="cursor-default rounded-full border border-[#71717a]/25 px-2.5 py-1 font-[var(--font-mono)] text-[11.5px] tracking-[0.03em] text-[#71717a] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#71717a]/45 hover:bg-[#3f3f46]/8 hover:text-[#3f3f46] sm:text-[11px] dark:border-[#71717a]/30 dark:text-zinc-400 dark:hover:border-[#71717a]/50 dark:hover:bg-[#71717a]/15 dark:hover:text-zinc-100">{icon.label}</span>)}
-                        </div>
-                      </div>
-                    </Card>
-                  ))}
-                </CardSwap>
-              )}
+                      </Card>
+                    ))}
+                  </CardSwap>
+                )}
+              </div>
             </div>
-          </div>
-          <div className="flex min-h-0 items-center justify-center">
-            <Shelf category={category} assembled={visible} isDark={isDark} reducedMotion={reducedMotion} />
+            <div className="flex min-h-0 items-center justify-center lg:translate-y-14">
+              <Shelf category={category} assembled={visible} isDark={isDark} reducedMotion={reducedMotion} />
+            </div>
           </div>
         </div>
       </div>
