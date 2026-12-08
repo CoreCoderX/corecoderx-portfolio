@@ -9,8 +9,10 @@ export interface JourneySceneProps {
   isDark: boolean;
   reducedMotion?: boolean;
   className?: string;
-  /** Fires only when the active chapter changes. */
+  /** Fires only when the active chapter changes. -1 once past the Present ring. */
   onActiveChange?: (index: number) => void;
+  /** Full-stage overlay driven to 1 as the auto-turn swings toward Expertise. */
+  fadeRef?: React.RefObject<HTMLDivElement | null>;
 }
 
 /* ------------------------------------------------------------------ */
@@ -22,14 +24,24 @@ const RIBBON_POINTS = [
   new THREE.Vector3(-3.4, 0.8, -17),
   new THREE.Vector3(3.4, 1.25, -29),
   new THREE.Vector3(-3.4, 1.7, -41),
-  new THREE.Vector3(0, 2.1, -53),
-  new THREE.Vector3(0, 2.5, -64),
+  new THREE.Vector3(0, 2.1, -53), // Present - Frontier
+  new THREE.Vector3(0, 2.1, -58.5), // straight, dead ahead
+  new THREE.Vector3(0, 2.1, -64), // the path keeps straightening
+  new THREE.Vector3(0, 2.1, -69.2), // straight through the Buffer Stop
+  // End just beyond the buffer so there is no empty post-buffer travel.
+  new THREE.Vector3(0, 2.1, -69.2),
 ];
 
 const RIBBON_HALF_WIDTH = 0.62;
 const RIBBON_THICKNESS = 0.06;
 const RING_RADIUS = 1.5;
 const CAMERA_HEIGHT = 1.12;
+
+/** Where the Buffer Stop stands — bolted down ON the path, near its end. */
+const BUFFER_POS = new THREE.Vector3(0, 2.1, -68.5);
+/** Progress at which the camera has fully passed through the buffer stop;
+ *  the Expertise stage assembles in place right after (wash 0.62–0.65). */
+const TRAVEL_END = 0.68;
 
 const BASE_COLOR = new THREE.Color(GRAPHITE_COLORS.primary);
 const ACCENT_COLOR = new THREE.Color(GRAPHITE_COLORS.secondary);
@@ -261,6 +273,174 @@ function makeCircularTextTexture(year: string, title: string): THREE.CanvasTextu
 }
 
 /* ------------------------------------------------------------------ */
+/* Buffer Stop — bolted A-frame trestles, twin buffer heads with lamp  */
+/* glow at the centre of each pad (graphite take on the red original). */
+/* ------------------------------------------------------------------ */
+
+
+interface BufferStop {
+  group: THREE.Group;
+  bulbMats: THREE.MeshStandardMaterial[];
+  glows: THREE.Sprite[];
+  lights: THREE.PointLight[];
+  dispose: () => void;
+}
+
+/**
+ * Buffer Stop v3 (round 2): A-frame trestles carrying a beam stretched wide
+ * past both sides of the track, with the signal lamps at the beam ends.
+ * The camera travels straight through the middle — no disc heads on the path.
+ */
+function buildBufferStop(brushedTex: THREE.Texture, glowTexture: THREE.Texture): BufferStop {
+  const group = new THREE.Group();
+  group.position.copy(BUFFER_POS);
+
+  const steelMat = new THREE.MeshStandardMaterial({ color: GRAPHITE_COLORS.primary, roughness: 0.52, metalness: 0.75 });
+  const darkSteelMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.6, metalness: 0.7 });
+  const plateMat = new THREE.MeshStandardMaterial({ map: brushedTex, color: 0xd4d4d8, roughness: 0.6, metalness: 0.6 });
+  const darkBoltMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.7, metalness: 0.55 });
+
+  // sleeper plate the trestles stand on
+  const plateGeo = new THREE.BoxGeometry(1.16, 0.07, 0.92);
+  const plate = new THREE.Mesh(plateGeo, plateMat);
+  plate.position.y = 0.035;
+  plate.receiveShadow = true;
+  group.add(plate);
+
+  // plate bolts
+  const plateBoltGeo = new THREE.CylinderGeometry(0.024, 0.024, 0.03, 10);
+  for (const bx of [-0.48, 0.48]) {
+    for (const bz of [-0.34, 0.34]) {
+      const bolt = new THREE.Mesh(plateBoltGeo, darkBoltMat);
+      bolt.position.set(bx, 0.07, bz);
+      group.add(bolt);
+    }
+  }
+
+  // A-frame trestles — taller, carrying the beam at eye-clearance height
+  const footGeo = new THREE.BoxGeometry(0.15, 0.06, 0.86);
+  const legGeo = new THREE.BoxGeometry(0.085, 1.28, 0.07);
+  const tieGeo = new THREE.BoxGeometry(0.1, 0.055, 0.62);
+  const gussetGeo = new THREE.BoxGeometry(0.02, 0.24, 0.3);
+  const capGeo = new THREE.BoxGeometry(0.17, 0.07, 0.34);
+  for (const tx of [-0.44, 0.44]) {
+    const foot = new THREE.Mesh(footGeo, darkSteelMat);
+    foot.position.set(tx, 0.10, 0);
+    foot.castShadow = true;
+    foot.receiveShadow = true;
+    group.add(foot);
+
+    for (const sgn of [1, -1]) {
+      const leg = new THREE.Mesh(legGeo, steelMat);
+      leg.position.set(tx, 0.729, sgn * 0.25);
+      leg.rotation.x = -sgn * 0.36;
+      leg.castShadow = true;
+      group.add(leg);
+    }
+
+    const tie = new THREE.Mesh(tieGeo, steelMat);
+    tie.position.set(tx, 0.50, 0);
+    group.add(tie);
+
+    const gusset = new THREE.Mesh(gussetGeo, steelMat);
+    gusset.position.set(tx - Math.sign(tx) * 0.07, 1.05, 0);
+    group.add(gusset);
+
+    const cap = new THREE.Mesh(capGeo, darkSteelMat);
+    cap.position.set(tx, 1.29, 0);
+    cap.castShadow = true;
+    group.add(cap);
+  }
+
+  // Top beam stretched to BOTH sides of the track — wide enough to read as the
+  // stop, high enough that the camera passes cleanly underneath it.
+  const topBeamGeo = new THREE.BoxGeometry(2.0, 0.17, 0.15);
+  const topBeam = new THREE.Mesh(topBeamGeo, steelMat);
+  topBeam.position.y = 1.42;
+  topBeam.castShadow = true;
+  group.add(topBeam);
+
+  // beam bolt pattern along the face
+  const beamBoltGeo = new THREE.CylinderGeometry(0.02, 0.02, 0.03, 10);
+  beamBoltGeo.rotateX(Math.PI / 2);
+  for (const bx of [-0.86, -0.44, 0.44, 0.86]) {
+    const bolt = new THREE.Mesh(beamBoltGeo, darkBoltMat);
+    bolt.position.set(bx, 1.42, 0.082);
+    group.add(bolt);
+  }
+
+  // mid-level bracing bar
+  const midBeamGeo = new THREE.BoxGeometry(0.98, 0.1, 0.1);
+  const midBeam = new THREE.Mesh(midBeamGeo, steelMat);
+  midBeam.position.y = 0.44;
+  midBeam.castShadow = true;
+  group.add(midBeam);
+
+  // Signal lamps hanging at the stretched beam ends: white on the left,
+  // grey on the right (GRAPHITE-only — no new hues).
+  const bulbMats: THREE.MeshStandardMaterial[] = [];
+  const glows: THREE.Sprite[] = [];
+  const lights: THREE.PointLight[] = [];
+  const housingGeo = new THREE.BoxGeometry(0.15, 0.17, 0.13);
+  const bracketGeo = new THREE.BoxGeometry(0.1, 0.07, 0.1);
+  const lampGeo = new THREE.CircleGeometry(0.055, 20);
+  const endSpecs = [
+    { x: -0.94, col: 0xffffff },
+    { x: 0.94, col: 0x71717a },
+  ];
+  for (const spec of endSpecs) {
+    const bracket = new THREE.Mesh(bracketGeo, darkSteelMat);
+    bracket.position.set(spec.x, 1.30, 0);
+    group.add(bracket);
+
+    const housing = new THREE.Mesh(housingGeo, darkSteelMat);
+    housing.position.set(spec.x, 1.20, 0.02);
+    housing.castShadow = true;
+    group.add(housing);
+
+    const bulbMat = new THREE.MeshStandardMaterial({
+      color: spec.col, emissive: spec.col, emissiveIntensity: 0.6,
+      roughness: 0.4, metalness: 0, toneMapped: false,
+    });
+    const lamp = new THREE.Mesh(lampGeo, bulbMat);
+    lamp.position.set(spec.x, 1.19, 0.092);
+    group.add(lamp);
+    bulbMats.push(bulbMat);
+
+    const glow = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: glowTexture, transparent: true, opacity: 0.5, color: spec.col, blending: THREE.AdditiveBlending, depthWrite: false }),
+    );
+    glow.scale.setScalar(0.46);
+    glow.position.set(spec.x, 1.19, 0.15);
+    group.add(glow);
+    glows.push(glow);
+
+    const light = new THREE.PointLight(spec.col, 4, 6, 1.6);
+    light.position.set(spec.x, 1.12, 0.32);
+    group.add(light);
+    lights.push(light);
+  }
+
+  return {
+    group,
+    bulbMats,
+    glows,
+    lights,
+    dispose: () => {
+      group.traverse((obj) => {
+        const mesh = obj as THREE.Mesh;
+        const m = mesh.material;
+        if (m) {
+          if (Array.isArray(m)) m.forEach((x) => x.dispose());
+          else m.dispose();
+        }
+        if (mesh.isMesh && mesh.geometry) mesh.geometry.dispose();
+      });
+    },
+  };
+}
+
+/* ------------------------------------------------------------------ */
 /* Shaders                                                             */
 /* ------------------------------------------------------------------ */
 
@@ -389,6 +569,7 @@ export default function JourneyScene({
   reducedMotion = false,
   className,
   onActiveChange,
+  fadeRef,
 }: JourneySceneProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const isDarkRef = useRef(isDark);
@@ -461,7 +642,7 @@ export default function JourneyScene({
     const nodeUs = JOURNEY_NODE_T.map((_, i) => findU(curve, RIBBON_POINTS[i + 1]));
 
     /* --- ribbon --------------------------------------------------- */
-    const ribbonGeo = buildRibbon(curve, 460, RIBBON_HALF_WIDTH, RIBBON_THICKNESS);
+    const ribbonGeo = buildRibbon(curve, 620, RIBBON_HALF_WIDTH, RIBBON_THICKNESS);
     const ribbonMat = new THREE.ShaderMaterial({
       vertexShader: RIBBON_VERT,
       fragmentShader: RIBBON_FRAG,
@@ -576,6 +757,11 @@ export default function JourneyScene({
       return { group, ringMat, orb, glow, textMat, u };
     });
 
+    /* --- buffer stop + camera halt -------------------------------- */
+    const buffer = buildBufferStop(brushedTex, glowTexture);
+    buffer.group.position.copy(BUFFER_POS);
+    scene.add(buffer.group);
+
     /* --- drifting dust -------------------------------------------- */
     const COUNT = 260;
     const pPos = new Float32Array(COUNT * 3);
@@ -689,28 +875,39 @@ export default function JourneyScene({
 
     const tick = () => {
       if (!running) return;
-      const dt = Math.min(clock.getDelta(), 0.05);
+      const dt = Math.min(clock.getDelta(), 0.15);
       const time = clock.elapsedTime;
       const reduced = reducedRef.current;
 
       const target = THREE.MathUtils.clamp(progress.current, 0, 1);
 
-      // spring-damper: this lag/overshoot is the "physics" of the scroll
+      // spring-damper: this lag/overshoot is the "physics" of the scroll.
+      // Sub-stepped so the integration stays stable on slow frames while
+      // still tracking real elapsed time.
       const stiffness = reduced ? 150 : 68;
       const damping = reduced ? 20 : 7.2;
-      velocity += (target - u) * stiffness * dt;
-      velocity *= Math.exp(-damping * dt);
-      u = THREE.MathUtils.clamp(u + velocity * dt, 0, 1);
+      let remaining = dt;
+      while (remaining > 1e-4) {
+        const step = Math.min(remaining, 0.02);
+        velocity += (target - u) * stiffness * step;
+        velocity *= Math.exp(-damping * step);
+        u = THREE.MathUtils.clamp(u + velocity * step, 0, 1);
+        remaining -= step;
+      }
 
       pointer.x += (pointer.tx - pointer.x) * Math.min(1, dt * 4);
       pointer.y += (pointer.ty - pointer.y) * Math.min(1, dt * 4);
 
       const speed = Math.min(Math.abs(velocity) * 14, 1);
 
-      curve.getPointAt(u, tmpPos);
-      curve.getPointAt(Math.min(u + 0.065, 1), tmpAhead);
-      curve.getTangentAt(u, tmpTan);
-      curve.getTangentAt(Math.min(u + 0.02, 1), tmpTan2);
+      // the camera traverses the entire path — straight through the buffer
+      // stop — and chapter logic below is driven by camU so gates/cards
+      // match what you see
+      const camU = Math.min(u / TRAVEL_END, 1);
+      curve.getPointAt(camU, tmpPos);
+      curve.getPointAt(Math.min(camU + 0.065, 1), tmpAhead);
+      curve.getTangentAt(camU, tmpTan);
+      curve.getTangentAt(Math.min(camU + 0.02, 1), tmpTan2);
 
       const sway = reduced ? 0 : 1;
       const swayX = Math.sin(time * 0.5) * 0.05 * sway;
@@ -721,25 +918,39 @@ export default function JourneyScene({
         tmpPos.y + CAMERA_HEIGHT - pointer.y * 0.22 + swayY,
         tmpPos.z,
       );
+
+      // dead straight — the view never turns (round-2 directive); it runs
+      // right through the buffer stop while the wash covers the frame
       camera.lookAt(tmpAhead.x, tmpAhead.y - 0.08, tmpAhead.z);
 
-      // bank into the turn
-      const turn = tmpTan.x * tmpTan2.z - tmpTan.z * tmpTan2.x;
-      camera.rotateZ(THREE.MathUtils.clamp(turn * 6.0, -0.26, 0.26));
+      // bank into the serpentine curves
+      const bank = tmpTan.x * tmpTan2.z - tmpTan.z * tmpTan2.x;
+      camera.rotateZ(THREE.MathUtils.clamp(bank * 6.0, -0.26, 0.26));
 
-      const targetFov = 60 + speed * 9;
+      // widen the lens on narrow (mobile) aspects so gates and the
+      // buffer stop stay inside the view
+      const baseFov =
+        camera.aspect < 1.15
+          ? Math.min(82, 60 + (1.15 - camera.aspect) * 38)
+          : 60;
+      const targetFov = baseFov + speed * 9;
       camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 3);
       camera.updateProjectionMatrix();
 
-      // active chapter (with hysteresis so it does not flicker)
+      // active chapter (with hysteresis so it does not flicker).
+      // Once the Present ring is crossed the card closes (-1) and stays
+      // closed until the reader scrolls back into range.
+      const presentU = nodes[nodes.length - 1].u;
       let active = lastActive;
-      if (lastActive < 0) {
-        active = nearestIndex(u);
+      if (camU > presentU + 0.05) {
+        active = -1;
+      } else if (lastActive < 0) {
+        if (camU < presentU + 0.03) active = nearestIndex(camU);
       } else {
-        const d = Math.abs(u - nodes[lastActive].u);
+        const d = Math.abs(camU - nodes[lastActive].u);
         if (d > 0.085) {
-          const candidate = nearestIndex(u);
-          if (Math.abs(u - nodes[candidate].u) < d) active = candidate;
+          const candidate = nearestIndex(camU);
+          if (Math.abs(camU - nodes[candidate].u) < d) active = candidate;
         }
       }
       if (active !== lastActive) {
@@ -750,7 +961,7 @@ export default function JourneyScene({
       // chapter gates
       for (let i = 0; i < nodes.length; i += 1) {
         const n = nodes[i];
-        const d = Math.abs(u - n.u);
+        const d = Math.abs(camU - n.u);
         const near = Math.exp(-d * d * 380);
         const isActive = i === lastActive;
         n.group.scale.setScalar(1 + near * 0.13);
@@ -780,6 +991,22 @@ export default function JourneyScene({
 
       particleMat.uniforms.uTime.value = time;
       particleMat.uniforms.uOpacity.value = isDarkRef.current ? 0.62 : 0.42;
+
+      /* --- buffer stop lamps: white + grey pulse ------------------- */
+      const dark = isDarkRef.current;
+      const pulse = reduced ? 1 : 0.72 + Math.sin(time * 2.4) * 0.28;
+      buffer.bulbMats[0].emissiveIntensity = (dark ? 2.6 : 1.2) * pulse;
+      buffer.bulbMats[1].emissiveIntensity = (dark ? 3.0 : 1.4) * pulse;
+      buffer.glows[0].material.opacity = (dark ? 0.55 : 0.3) * pulse;
+      buffer.glows[1].material.opacity = (dark ? 0.62 : 0.34) * pulse;
+      buffer.lights[0].intensity = (dark ? 5 : 2.4) * pulse;
+      buffer.lights[1].intensity = (dark ? 6 : 2.8) * pulse;
+
+      /* --- the wash: solid as the camera enters the buffer stop, then
+         released to reveal Expertise assembled in the same stage -------- */
+      const wash = THREE.MathUtils.smoothstep(u, 0.62, 0.65);
+      if (fadeRef?.current) fadeRef.current.style.opacity = '0';
+      renderer.domElement.style.opacity = String(1 - wash);
 
       renderer.render(scene, camera);
       raf = requestAnimationFrame(tick);
@@ -824,6 +1051,8 @@ export default function JourneyScene({
       particleGeo.dispose();
       particleMat.dispose();
       envTexture.dispose();
+
+      buffer.dispose();
 
       for (const n of nodes) {
         n.ringMat.dispose();

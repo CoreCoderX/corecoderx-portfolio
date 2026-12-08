@@ -1,12 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ChevronDown } from 'lucide-react';
 import AeroShards from '../reactbits/AeroShards';
 import TechText from '../reactbits/TechText';
 import CircularText from '../journey/CircularText';
 import JourneyScene from '../journey/JourneyScene';
+import ExpertiseStage from './ExpertiseStage';
 import { useTheme } from '../../context/ThemeContext';
 import { GRAPHITE_COLORS } from '../../data/profile';
-import { JOURNEY, JOURNEY_NODE_T } from '../../data/journey';
+import { JOURNEY } from '../../data/journey';
 
 /* ------------------------------------------------------------------ */
 /* Small hooks                                                         */
@@ -53,12 +54,15 @@ export default function JourneyTimeline() {
 
   const trackRef = useRef<HTMLDivElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
+  const fadeRef = useRef<HTMLDivElement | null>(null);
   const progressRef = useRef(0);
   const startedRef = useRef(false);
 
   const [activeIndex, setActiveIndex] = useState(0);
   const [started, setStarted] = useState(false);
   const [bgFailed, setBgFailed] = useState(false);
+  // Expertise title enters during the buffer pass; content resolves in as it rises.
+  const [expertise, setExpertise] = useState({ on: false, cat: -1, entrance: 0, exit: 0 });
 
   /* --- scroll → progress ------------------------------------------ */
   useEffect(() => {
@@ -77,6 +81,19 @@ export default function JourneyTimeline() {
         startedRef.current = isStarted;
         setStarted(isStarted);
       }
+
+      // Start the title only after the scene's full camera travel has cleared
+      // the Buffer Stop (TRAVEL_END is 0.68); then move it into its final slot.
+      const entrance = Math.min(1, Math.max(0, (p - 0.68) / 0.10));
+      const exit = Math.min(1, Math.max(0, (p - 0.78) / 0.08));
+      const exOn = p > 0.68;
+      const exCat =
+        p > 0.705 ? Math.min(5, Math.floor(((p - 0.705) / 0.295) * 6)) : -1;
+      setExpertise((prev) =>
+        prev.on === exOn && prev.cat === exCat && Math.abs(prev.entrance - entrance) < 0.012 && Math.abs(prev.exit - exit) < 0.012
+          ? prev
+          : { on: exOn, cat: exCat, entrance, exit },
+      );
     };
 
     const onScroll = () => {
@@ -202,16 +219,6 @@ export default function JourneyTimeline() {
     };
   }, []);
 
-  /* --- nav --------------------------------------------------------- */
-  const scrollToNode = useCallback((index: number) => {
-    const track = trackRef.current;
-    if (!track) return;
-    const rect = track.getBoundingClientRect();
-    const top = rect.top + window.scrollY;
-    const total = rect.height - window.innerHeight;
-    window.scrollTo({ top: top + JOURNEY_NODE_T[index] * total, behavior: 'smooth' });
-  }, []);
-
   return (
     <section
       id="journey"
@@ -269,7 +276,7 @@ export default function JourneyTimeline() {
       </div>
 
       {/* ---------- Scroll track ---------- */}
-      <div ref={trackRef} className="relative h-[520vh]">
+      <div ref={trackRef} className="relative h-[1100vh]">
         <div
           ref={stageRef}
           className="sticky top-0 h-[100svh] overflow-hidden supports-[height:100lvh]:h-[100lvh]"
@@ -311,7 +318,26 @@ export default function JourneyTimeline() {
             isDark={isDark}
             reducedMotion={reducedMotion}
             onActiveChange={setActiveIndex}
+            fadeRef={fadeRef}
             className="absolute inset-0 z-[2]"
+          />
+
+          {/* buffer-stop wash — driven by the scene each frame */}
+          <div
+            ref={fadeRef}
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 z-[6] opacity-0"
+            style={{ backgroundColor: isDark ? '#09090b' : '#ffffff' }}
+          />
+
+          {/* Expertise assembles in place once the wash covers the frame */}
+          <ExpertiseStage
+            visible={expertise.on}
+            entrance={expertise.entrance}
+            exit={expertise.exit}
+            active={expertise.cat}
+            isDark={isDark}
+            reducedMotion={reducedMotion}
           />
 
           {/* chapter cards */}
@@ -327,7 +353,7 @@ export default function JourneyTimeline() {
                 key={entry.year}
                 aria-hidden={!active}
                 className={`pointer-events-none absolute inset-x-0 bottom-16 left-0 right-0 z-[4] flex items-center justify-center px-5 transition-all duration-500 ease-out md:inset-y-0 md:bottom-auto md:h-full md:w-[46%] md:px-0 ${sideClasses} ${
-                  active
+                  active && !expertise.on
                     ? 'translate-x-0 opacity-100'
                    : entry.side === 'left'
                       ? '-translate-x-10 opacity-0'
@@ -363,48 +389,11 @@ export default function JourneyTimeline() {
             );
           })}
 
-          {/* chapter rail (desktop) */}
-          <nav
-            aria-label="Journey chapters"
-            className="absolute top-1/2 right-7 z-[5] hidden -translate-y-1/2 flex-col gap-4 md:flex"
-          >
-            {JOURNEY.map((entry, i) => {
-              const active = i === activeIndex;
-              return (
-                <button
-                  key={entry.year}
-                  type="button"
-                  onClick={() => scrollToNode(i)}
-                  aria-label={`Go to ${entry.year} — ${entry.title}`}
-                  className="group flex items-center gap-3 focus:outline-none"
-                >
-                  <span
-                    className={`font-[var(--font-mono)] text-[11px] tracking-[0.14em] transition-colors duration-300 ${
-                      active
-                        ? 'text-[#3f3f46] dark:text-zinc-200'
-                        : 'text-[#71717a]/70 group-hover:text-[#71717a] dark:text-zinc-500 dark:group-hover:text-zinc-400'
-                    }`}
-                  >
-                    {entry.year}
-                  </span>
-                  <span
-                    aria-hidden="true"
-                    className={`h-[2px] rounded-full transition-all duration-300 ${
-                      active
-                        ? 'w-6 bg-[#3f3f46] dark:bg-zinc-200'
-                        : 'w-3.5 bg-[#71717a]/50 group-hover:bg-[#71717a] dark:bg-zinc-600 dark:group-hover:bg-zinc-400'
-                    }`}
-                  />
-                </button>
-              );
-            })}
-          </nav>
-
           {/* scroll hint */}
           <div
             aria-hidden="true"
             className={`pointer-events-none absolute bottom-6 left-1/2 z-[5] flex -translate-x-1/2 items-center gap-2 whitespace-nowrap font-[var(--font-mono)] text-[11px] tracking-[0.16em] uppercase text-[#71717a] transition-opacity duration-500 dark:text-zinc-500 ${
-              started ? 'opacity-0' : 'opacity-100'
+              started || expertise.on ? 'opacity-0' : 'opacity-100'
             }`}
           >
             <ChevronDown className="h-3.5 w-3.5 animate-bounce" />
