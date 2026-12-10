@@ -31,6 +31,8 @@ export interface CardSwapItem {
 export interface CardSwapHandle {
   next: () => void;
   prev: () => void;
+  /** Jump straight to a card index (used for discrete scroll stops). */
+  setIndex: (index: number) => void;
 }
 
 export interface CardSwapProps {
@@ -58,6 +60,8 @@ export interface CardSwapProps {
   onChange?: (index: number) => void;
   /** When true, clicking a card behind the front one brings it forward. */
   clickToFocus?: boolean;
+  /** Controlled discrete index — jumps the deck to this card when it changes. */
+  activeIndex?: number;
   className?: string;
   children?: ReactNode;
 }
@@ -170,6 +174,7 @@ interface ShiftOptions {
 interface SwapApi {
   next: () => void;
   prev: () => void;
+  setIndex: (index: number) => void;
   refresh: () => void;
 }
 
@@ -354,6 +359,7 @@ const CardSwap = forwardRef<CardSwapHandle, CardSwapProps>(
       onCardClick,
       onChange,
       clickToFocus = false,
+      activeIndex,
       className = '',
       children
     },
@@ -364,6 +370,7 @@ const CardSwap = forwardRef<CardSwapHandle, CardSwapProps>(
     const slotRefs = useRef<(HTMLDivElement | null)[]>([]);
     const shadeRefs = useRef<(HTMLSpanElement | null)[]>([]);
     const apiRef = useRef<SwapApi | null>(null);
+    const appliedIndexRef = useRef<number | null>(null);
     const settingsRef = useRef<Settings>(null as unknown as Settings);
 
     const cards = useMemo<ReactElement[]>(() => {
@@ -420,7 +427,8 @@ const CardSwap = forwardRef<CardSwapHandle, CardSwapProps>(
       ref,
       () => ({
         next: () => apiRef.current?.next(),
-        prev: () => apiRef.current?.prev()
+        prev: () => apiRef.current?.prev(),
+        setIndex: (index: number) => apiRef.current?.setIndex(index)
       }),
       []
     );
@@ -874,6 +882,39 @@ const CardSwap = forwardRef<CardSwapHandle, CardSwapProps>(
       apiRef.current = {
         next: () => shift(1),
         prev: () => shift(-1),
+        setIndex: (target: number) => {
+          const len = count;
+          if (!len) return;
+          const idx = ((Math.round(target) % len) + len) % len;
+          const cur = state.order[0];
+          if (cur === idx) return;
+          const fwd = (idx - cur + len) % len;
+          state.order = [...state.order.slice(fwd), ...state.order.slice(0, fwd)];
+          // Discrete landing: snap every card to its new stack slot in one
+          // step so the deck never trails behind the shelf on fast scrolls.
+          const s = settingsRef.current;
+          state.order.forEach((cardIndex, position) => {
+            const card = deck[cardIndex];
+            card.phase = 'rest';
+            card.top = 0;
+            card.under = false;
+            card.nudge = 0;
+            card.hold = 0;
+            card.from = position;
+            card.pos = position;
+            const pose = slot(position, s);
+            card.x = pose.x;
+            card.y = pose.y;
+            card.z = pose.z;
+            card.r = pose.r;
+            card.p = pose.p;
+            card.v = { x: 0, y: 0, z: 0, r: 0, p: 0 };
+            write(card, s);
+          });
+          s.onChange?.(idx);
+          wake();
+          schedule();
+        },
         refresh: () => {
           const s = settingsRef.current;
           deck.forEach(card => {
@@ -945,6 +986,10 @@ const CardSwap = forwardRef<CardSwapHandle, CardSwapProps>(
 
     useIsomorphicLayoutEffect(() => {
       apiRef.current?.refresh();
+      if (typeof activeIndex === 'number' && appliedIndexRef.current !== activeIndex) {
+        appliedIndexRef.current = activeIndex;
+        apiRef.current?.setIndex(activeIndex);
+      }
     });
 
     const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
@@ -978,6 +1023,7 @@ const CardSwap = forwardRef<CardSwapHandle, CardSwapProps>(
         role="region"
         aria-roledescription="carousel"
         aria-label="Card stack"
+        data-active-index={activeIndex}
         onKeyDown={onKeyDown}
       >
         <div className="pointer-events-none max-h-full overflow-hidden" aria-hidden="true">

@@ -14,6 +14,8 @@ export interface ExpertiseCategory {
   title: string;
   /** Explanation paragraph shown on the left. */
   body: string;
+  /** Short, concrete notes that fill out the card. */
+  highlights: string[];
   /** Icons arranged on the podium, in order. */
   icons: ExpertiseIcon[];
 }
@@ -21,8 +23,7 @@ export interface ExpertiseCategory {
 /**
  * The Expertise — six categories, scroll-driven.
  * Copy is the author's own; icons are brand SVGs under public/assets/expertise.
- * Icons render graphite-grey by default and expose their original brand
- * colour on hover (see Shelf).
+ * Icons keep their brand colours and stand on display plinths (see Shelf).
  */
 export const EXPERTISE: ExpertiseCategory[] = [
   {
@@ -30,6 +31,11 @@ export const EXPERTISE: ExpertiseCategory[] = [
     index: '01',
     title: 'Agentic Development',
     body: 'Why write every line yourself when you have a small army of AI agents waiting for instructions? I experiment with Claude Code, Codex, OpenCode, and Cline to explore codebases, plan features, debug bugs, and build things. I handle the architecture, they handle the typing, and we occasionally disagree on how things should work.',
+    highlights: [
+      'Multi-agent code exploration',
+      'Spec → plan → implementation',
+      'Review, debug, and refactor loops',
+    ],
     icons: [
       { id: 'claude', label: 'Claude Code', file: '/assets/expertise/claude.svg' },
       { id: 'codex', label: 'OpenAI Codex', file: '/assets/expertise/codex.svg' },
@@ -42,6 +48,11 @@ export const EXPERTISE: ExpertiseCategory[] = [
     index: '02',
     title: 'Application Development',
     body: "Web, mobile, desktop... apparently, I can't settle for just one platform. I experiment with Flutter, React Native, Capacitor, and Tauri to turn ideas into actual applications. Different frameworks, different headaches, same mission: ship something that works.",
+    highlights: [
+      'Cross-platform from one codebase',
+      'Native feel, shared UI',
+      'Ship to web, mobile, desktop',
+    ],
     icons: [
       { id: 'androidstudio', label: 'Android Studio', file: '/assets/expertise/androidstudio.svg' },
       { id: 'flutter', label: 'Flutter', file: '/assets/expertise/flutter.svg' },
@@ -55,6 +66,11 @@ export const EXPERTISE: ExpertiseCategory[] = [
     index: '03',
     title: 'Programming Languages',
     body: "Java, Python, JavaScript, TypeScript, C, C#, Kotlin, SQL. I've got enough syntax in my head to confuse myself on a daily basis. Each language has its own strengths, quirks, and questionable design decisions. The fun part is figuring out which one gets the job done without starting a new argument.",
+    highlights: [
+      'Typed and dynamic, as needed',
+      'From systems code to scripting',
+      'Polyglot problem solving',
+    ],
     icons: [
       { id: 'java', label: 'Java', file: '/assets/expertise/java.svg' },
       { id: 'python', label: 'Python', file: '/assets/expertise/python.svg' },
@@ -71,6 +87,11 @@ export const EXPERTISE: ExpertiseCategory[] = [
     index: '04',
     title: 'Backend & Infrastructure',
     body: "The frontend looks pretty. The backend makes sure it isn't lying. I build APIs, manage databases, handle authentication, and deal with all the invisible things that keep applications alive. Spring Boot, Node.js, FastAPI, Docker, Kubernetes... basically, making sure everything works beyond the magical world of localhost.",
+    highlights: [
+      'REST APIs and auth that scale',
+      'Persistence, caching, queues',
+      'Containers and deployments',
+    ],
     icons: [
       { id: 'springboot', label: 'Spring Boot', file: '/assets/expertise/springboot.svg' },
       { id: 'nodedotjs', label: 'Node.js', file: '/assets/expertise/nodedotjs.svg' },
@@ -85,6 +106,11 @@ export const EXPERTISE: ExpertiseCategory[] = [
     index: '05',
     title: 'Developer Tooling & Systems',
     body: 'My terminal is basically my second home. Git saves my mistakes, Postman tests my assumptions, Bash runs my commands, and Docker keeps things from working differently on every machine. A little automation here, a little debugging there. Just trying to keep the development chaos organized.',
+    highlights: [
+      'Version control discipline',
+      'API testing and automation',
+      'Reproducible environments',
+    ],
     icons: [
       { id: 'git', label: 'Git', file: '/assets/expertise/git.svg' },
       { id: 'github', label: 'GitHub', file: '/assets/expertise/github.svg' },
@@ -100,6 +126,11 @@ export const EXPERTISE: ExpertiseCategory[] = [
     index: '06',
     title: 'Frontend & Creative Engineering',
     body: 'Pixels, components, animations, and the occasional unnecessary 3D experiment. I build interfaces with React and Next.js, then disappear down the Three.js, WebGL, and GSAP rabbit hole. Because apparently, making a website responsive wasn\u2019t enough; now it needs to move in three dimensions too.',
+    highlights: [
+      'Component systems and design',
+      'Motion and 3D interfaces',
+      'From mockup to production',
+    ],
     icons: [
       { id: 'react', label: 'React', file: '/assets/expertise/react.svg' },
       { id: 'nextdotjs', label: 'Next.js', file: '/assets/expertise/nextdotjs.svg' },

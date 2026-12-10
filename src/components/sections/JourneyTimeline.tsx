@@ -64,7 +64,7 @@ export default function JourneyTimeline() {
   // Expertise takes over after the buffer pass: the title rises and lands
   // first, then the deck/shelf assemble, and only then does scrolling step
   // through the categories.
-  const [expertise, setExpertise] = useState({ on: false, cat: -1, entrance: 0, content: 0 });
+  const [expertise, setExpertise] = useState({ on: false, cat: -1, entrance: 0, content: 0, exit: 0 });
 
   /* --- scroll → progress ------------------------------------------ */
   useEffect(() => {
@@ -89,16 +89,27 @@ export default function JourneyTimeline() {
       // and category changes only begin once everything has fully landed.
       const entrance = Math.min(1, Math.max(0, (p - 0.68) / 0.10));
       const content = Math.min(1, Math.max(0, (p - 0.72) / 0.08));
+      // Once the deck is settled, the title scrolls up and out of the way so it
+      // does not stay pinned above the card/shelf.
+      const exit = Math.min(1, Math.max(0, (p - 0.83) / 0.07));
       const exOn = p > 0.68;
+      // Discrete category stops: the deck holds each category and steps only
+      // when the scroll crosses into the next stop.
+      const CAT_START = 0.82;
+      const CAT_SPAN = 0.16;
+      const CAT_STEPS = 6;
       const exCat =
-        p > 0.82 ? Math.min(5, Math.floor(((p - 0.82) / 0.17) * 6)) : -1;
+        p > CAT_START
+          ? Math.min(CAT_STEPS - 1, Math.floor(((p - CAT_START) / CAT_SPAN) * CAT_STEPS))
+          : -1;
       setExpertise((prev) =>
         prev.on === exOn &&
         prev.cat === exCat &&
         Math.abs(prev.entrance - entrance) < 0.012 &&
-        Math.abs(prev.content - content) < 0.012
+        Math.abs(prev.content - content) < 0.012 &&
+        Math.abs(prev.exit - exit) < 0.012
           ? prev
-          : { on: exOn, cat: exCat, entrance, content },
+          : { on: exOn, cat: exCat, entrance, content, exit },
       );
     };
 
@@ -341,6 +352,7 @@ export default function JourneyTimeline() {
             visible={expertise.on}
             entrance={expertise.entrance}
             content={expertise.content}
+            exit={expertise.exit}
             active={expertise.cat}
             isDark={isDark}
             reducedMotion={reducedMotion}
