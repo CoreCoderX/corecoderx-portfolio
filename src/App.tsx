@@ -3,6 +3,7 @@ import Hero from './components/sections/Hero';
 import AboutSection from './components/sections/AboutSection';
 import EducationSection from './components/sections/EducationSection';
 import JourneyTimeline from './components/sections/JourneyTimeline';
+import ProjectsSection from './components/sections/ProjectsSection';
 import { ThemeProvider } from './context/ThemeContext';
 
 export default function App() {
@@ -15,6 +16,7 @@ export default function App() {
           <AboutSection />
           <EducationSection />
           <JourneyTimeline />
+          <ProjectsSection />
         </main>
       </div>
     </ThemeProvider>
