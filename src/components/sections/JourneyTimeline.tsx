@@ -8,6 +8,11 @@ import ExpertiseStage from './ExpertiseStage';
 import { useTheme } from '../../context/ThemeContext';
 import { GRAPHITE_COLORS } from '../../data/profile';
 import { JOURNEY } from '../../data/journey';
+import { EXPERTISE } from '../../data/expertise';
+
+const EXPERTISE_CAT_START = 0.82;
+const EXPERTISE_CAT_SPAN = 0.16;
+const EXPERTISE_CAT_STEPS = EXPERTISE.length;
 
 /* ------------------------------------------------------------------ */
 /* Small hooks                                                         */
@@ -61,10 +66,9 @@ export default function JourneyTimeline() {
   const [activeIndex, setActiveIndex] = useState(0);
   const [started, setStarted] = useState(false);
   const [bgFailed, setBgFailed] = useState(false);
-  // Expertise takes over after the buffer pass: the title rises and lands
-  // first, then the deck/shelf assemble, and only then does scrolling step
-  // through the categories.
-  const [expertise, setExpertise] = useState({ on: false, cat: -1, entrance: 0, content: 0, exit: 0 });
+  // Expertise takes over after the buffer pass: the title rises and lands,
+  // then lifts away as the semicircular dial assembles at the bottom.
+  const [expertise, setExpertise] = useState({ on: false, cat: -1, entrance: 0, content: 0 });
 
   /* --- scroll → progress ------------------------------------------ */
   useEffect(() => {
@@ -85,31 +89,27 @@ export default function JourneyTimeline() {
       }
 
       // The wash covers the frame as the camera clears the Buffer Stop. The
-      // title rises from the middle and fades in; the deck/shelf follow it in,
-      // and category changes only begin once everything has fully landed.
-      const entrance = Math.min(1, Math.max(0, (p - 0.68) / 0.10));
-      const content = Math.min(1, Math.max(0, (p - 0.72) / 0.08));
-      // Once the deck is settled, the title scrolls up and out of the way so it
-      // does not stay pinned above the card/shelf.
-      const exit = Math.min(1, Math.max(0, (p - 0.83) / 0.07));
+      // title rises through the middle, then scrolls up as the dial appears.
+      // Discipline changes begin only after the wheel has settled.
+      const entrance = Math.min(1, Math.max(0, (p - 0.68) / 0.04));
+      const content = Math.min(1, Math.max(0, (p - 0.74) / 0.06));
       const exOn = p > 0.68;
-      // Discrete category stops: the deck holds each category and steps only
-      // when the scroll crosses into the next stop.
-      const CAT_START = 0.82;
-      const CAT_SPAN = 0.16;
-      const CAT_STEPS = 6;
+      // Discrete discipline stops: the dial holds each category and rotates
+      // only when the scroll crosses into the next detent.
       const exCat =
-        p > CAT_START
-          ? Math.min(CAT_STEPS - 1, Math.floor(((p - CAT_START) / CAT_SPAN) * CAT_STEPS))
+        p > EXPERTISE_CAT_START
+          ? Math.min(
+              EXPERTISE_CAT_STEPS - 1,
+              Math.floor(((p - EXPERTISE_CAT_START) / EXPERTISE_CAT_SPAN) * EXPERTISE_CAT_STEPS),
+            )
           : -1;
       setExpertise((prev) =>
         prev.on === exOn &&
         prev.cat === exCat &&
         Math.abs(prev.entrance - entrance) < 0.012 &&
-        Math.abs(prev.content - content) < 0.012 &&
-        Math.abs(prev.exit - exit) < 0.012
+        Math.abs(prev.content - content) < 0.012
           ? prev
-          : { on: exOn, cat: exCat, entrance, content, exit },
+          : { on: exOn, cat: exCat, entrance, content },
       );
     };
 
@@ -127,6 +127,22 @@ export default function JourneyTimeline() {
       window.removeEventListener('resize', onScroll);
     };
   }, []);
+
+  const scrollToExpertiseCategory = (index: number) => {
+    const track = trackRef.current;
+    if (!track) return;
+
+    const rect = track.getBoundingClientRect();
+    const trackTop = window.scrollY + rect.top;
+    const total = rect.height - window.innerHeight;
+    const targetProgress =
+      EXPERTISE_CAT_START + ((index + 0.5) / EXPERTISE_CAT_STEPS) * EXPERTISE_CAT_SPAN;
+
+    window.scrollTo({
+      top: trackTop + total * targetProgress,
+      behavior: reducedMotion ? 'auto' : 'smooth',
+    });
+  };
 
   /* --- drag / throw scrubbing ------------------------------------- */
   useEffect(() => {
@@ -293,7 +309,7 @@ export default function JourneyTimeline() {
       </div>
 
       {/* ---------- Scroll track ---------- */}
-      <div ref={trackRef} className="relative h-[1100vh]">
+      <div ref={trackRef} className="relative h-[1500vh]">
         <div
           ref={stageRef}
           className="sticky top-0 h-[100svh] overflow-hidden supports-[height:100lvh]:h-[100lvh]"
@@ -352,10 +368,10 @@ export default function JourneyTimeline() {
             visible={expertise.on}
             entrance={expertise.entrance}
             content={expertise.content}
-            exit={expertise.exit}
             active={expertise.cat}
             isDark={isDark}
             reducedMotion={reducedMotion}
+            onSelect={scrollToExpertiseCategory}
           />
 
           {/* chapter cards */}

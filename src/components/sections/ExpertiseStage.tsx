@@ -1,29 +1,27 @@
-import { useRef } from 'react';
-import useIsDesktop from '../../hooks/useIsDesktop';
+import type { KeyboardEvent } from 'react';
 import { EXPERTISE } from '../../data/expertise';
-import SectionHeading from './SectionHeading';
-import CardSwap, { Card, type CardSwapHandle } from '../expertise/CardSwap';
-import Shelf from '../expertise/Shelf';
+import { GRAPHITE_COLORS } from '../../data/profile';
+import useIsDesktop from '../../hooks/useIsDesktop';
+import ExpertiseWheel from '../expertise/ExpertiseWheel';
+import TechText from '../reactbits/TechText';
 
-/**
- * Expertise overlay (round 3): assembled IN-PLACE inside the journey stage
- * as the camera passes through the Buffer Stop. The heading rises from the
- * middle, lands, then scrolls up and out of the way while the wide card deck
- * and shelf take over and step through categories in discrete stops.
- */
 interface ExpertiseStageProps {
   visible: boolean;
   /** -1 until the category sequence begins; then 0..5 */
   active: number;
   isDark: boolean;
   reducedMotion: boolean;
-  /** 0..1 — the title rising and settling into its final slot. */
+  /** 0..1 — the title rising and settling into the middle of the stage. */
   entrance: number;
-  /** 0..1 — the deck/shelf assembling only after the title has landed. */
+  /** 0..1 — the title leaving and the wheel assembling at the bottom. */
   content: number;
-  /** 0..1 — the title scrolling up and out once the deck has settled. */
-  exit: number;
+  /** Jump the page scroll to a discipline. */
+  onSelect: (index: number) => void;
 }
+
+const DARK_LOGOS = new Set(['opencode', 'cline', 'expo', 'github', 'nextdotjs', 'threedotjs', 'cursor', 'express', 'vercel', 'render', 'prisma', 'rust', 'tokio', 'githubactions']);
+const clamp01 = (value: number) => Math.max(0, Math.min(1, value));
+const smoothstep = (value: number) => value * value * (3 - 2 * value);
 
 export default function ExpertiseStage({
   visible,
@@ -32,16 +30,49 @@ export default function ExpertiseStage({
   reducedMotion,
   entrance,
   content,
-  exit,
+  onSelect,
 }: ExpertiseStageProps) {
   const wide = useIsDesktop(1024);
-  const swapRef = useRef<CardSwapHandle | null>(null);
+  const activeIndex = Math.min(EXPERTISE.length - 1, Math.max(0, active));
+  const category = EXPERTISE[activeIndex];
 
-  const catIndex = Math.max(0, active);
-  const category = EXPERTISE[catIndex];
+  const titleExit = smoothstep(clamp01((content - 0.18) / 0.62));
+  const titleOpacity = clamp01(entrance) * (1 - titleExit);
+  const titleOffset = (1 - clamp01(entrance)) * 4 - titleExit * 38;
 
-  const titleShift = (1 - entrance) * 32 - exit * 58;
-  const titleOpacity = Math.max(0, entrance * (1 - Math.min(1, exit * 1.4)));
+  const reveal = smoothstep(clamp01((content - 0.52) / 0.48));
+  const wheelOpacity = clamp01((content - 0.46) / 0.54);
+  const wheelShift = (1 - wheelOpacity) * 64;
+  const wheelScale = 0.96 + wheelOpacity * 0.04;
+
+  const move = (index: number) => {
+    onSelect((index + EXPERTISE.length) % EXPERTISE.length);
+  };
+
+  const onWheelKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    switch (event.key) {
+      case 'ArrowDown':
+      case 'ArrowRight':
+        event.preventDefault();
+        move(activeIndex + 1);
+        break;
+      case 'ArrowUp':
+      case 'ArrowLeft':
+        event.preventDefault();
+        move(activeIndex - 1);
+        break;
+      case 'Home':
+        event.preventDefault();
+        move(0);
+        break;
+      case 'End':
+        event.preventDefault();
+        move(EXPERTISE.length - 1);
+        break;
+      default:
+        break;
+    }
+  };
 
   return (
     <div
@@ -51,159 +82,306 @@ export default function ExpertiseStage({
         visible ? 'opacity-100' : 'pointer-events-none opacity-0'
       }`}
     >
-      {/* Title — independently positioned, then scrolled up and away. */}
-      <div
-        className="absolute inset-x-0 z-10 px-5 sm:px-8 md:px-10 lg:px-12 xl:px-16 2xl:px-24"
-        style={{
-          top: wide ? 96 : 80,
-          opacity: titleOpacity,
-          transform: `translateY(${titleShift}vh)`,
-          transition: 'transform 90ms linear, opacity 150ms linear',
-        }}
-      >
-        <SectionHeading title="Expertise" />
-      </div>
+      {visible ? (
+        <div className="expertise-dial relative h-full w-full overflow-hidden">
+          <div
+            className="absolute left-1/2 top-[45%] z-20 w-[min(92vw,980px)] text-center"
+            style={{
+              opacity: titleOpacity,
+              transform: `translate(-50%, -50%) translateY(${titleOffset}vh)`,
+              transition: reducedMotion ? 'none' : 'transform 120ms linear, opacity 160ms linear',
+              pointerEvents: titleOpacity > 0.2 ? 'auto' : 'none',
+            }}
+          >
+            <h2 className="sr-only">Expertise</h2>
+            <TechText
+              text="Expertise"
+              fontFamily="Space Grotesk, Inter, system-ui, sans-serif"
+              fontWeight={700}
+              fontSize={wide ? 112 : 64}
+              letterSpacing={-0.04}
+              align="center"
+              color={isDark ? '#f4f4f5' : GRAPHITE_COLORS.primary}
+              accentColor={GRAPHITE_COLORS.secondary}
+              reveal="letter"
+              reach={180}
+              softness={0.7}
+              lineStyle="dashed"
+              dashLength={4}
+              dashGap={2}
+              strokeWidth={1.5}
+              specks={12}
+              selection
+              draggable
+              bounce={0.4}
+              clickKick
+              sweep
+              speed={0.95}
+              intro="metrics"
+              introDuration={1.5}
+              inset={2}
+              className="h-[120px] sm:h-[150px] lg:h-[176px]"
+            />
+          </div>
 
-      {/* Deck + shelf are placed independently, so the heading never shifts them. */}
-      <div
-        className="absolute inset-x-0 bottom-0 px-5 sm:px-8 md:px-10 lg:px-12 xl:px-16 2xl:px-24"
-        style={{
-          top: wide ? '17%' : '15%',
-          opacity: content,
-          transform: `translateY(${(1 - content) * 16 - exit * (wide ? 110 : 24)}px)`,
-          transition: 'opacity 260ms linear, transform 320ms ease-out',
-          pointerEvents: content > 0.8 ? 'auto' : 'none',
-        }}
-      >
-        <div className="grid h-full min-h-0 grid-rows-[minmax(0,1fr)_minmax(0,0.7fr)] gap-4 sm:gap-6 lg:grid-rows-none lg:grid-cols-[minmax(0,1.18fr)_minmax(0,0.82fr)] lg:items-center lg:gap-12 xl:gap-16">
-          <div className="flex h-full min-h-0 flex-col justify-center">
-            <div className="flex min-h-0 flex-1 items-center justify-center">
-              {visible && (
-                <CardSwap
-                  ref={swapRef}
-                  width={wide ? 600 : 344}
-                  height={wide ? 372 : 440}
-                  cardDistance={0}
-                  verticalDistance={wide ? 42 : 34}
-                  depth={100}
-                  skewAmount={0}
-                  visibleCards={3}
-                  autoplay={false}
-                  draggable={false}
-                  pauseOnHover={false}
-                  speed={0.9}
-                  bounce={0}
-                  activeIndex={catIndex}
-                  theme={isDark ? 'dark' : 'light'}
-                  className="h-full w-full"
-                >
-                  {EXPERTISE.map((cat) => (
-                    <Card key={cat.id}>
-                      <div className="flex h-full flex-col p-4 sm:p-5 lg:p-6 xl:p-7">
-                        <div className="flex items-center justify-between gap-3 font-[var(--font-mono)] text-[10.5px] font-medium tracking-[0.18em] text-[#71717a] uppercase dark:text-zinc-400">
-                          <span className="flex items-center gap-3">
-                            <span>{cat.index}</span>
-                            <span aria-hidden="true" className="h-px w-6 bg-[#71717a]/40" />
-                            <span>{String(EXPERTISE.length).padStart(2, '0')}</span>
-                          </span>
-                          <span className="hidden items-center gap-1.5 rounded-full border border-[#71717a]/25 px-2.5 py-1 text-[9.5px] tracking-[0.16em] sm:inline-flex dark:border-[#71717a]/30">
-                            <span className="h-1 w-1 rounded-full bg-[#3f3f46] dark:bg-zinc-300" />
-                            Expertise
-                          </span>
-                        </div>
+          <div
+            className="absolute inset-x-0 top-[9%] z-10 flex justify-center px-5 text-center sm:top-[9%] sm:px-8"
+            style={{
+              opacity: reveal,
+              transform: `translateY(${(1 - reveal) * 18}px)`,
+              transition: reducedMotion ? 'none' : 'opacity 300ms linear, transform 420ms cubic-bezier(0.16, 1, 0.3, 1)',
+              pointerEvents: reveal > 0.8 ? 'auto' : 'none',
+            }}
+          >
+            <div key={category.id} className="dial-copy w-full max-w-[800px]">
+              <h3
+                id="expertise-title"
+                className="font-[var(--font-display)] text-[30px] leading-[1.05] font-bold tracking-[-0.04em] text-[#3f3f46] sm:text-4xl lg:text-[40px] dark:text-zinc-100"
+              >
+                {category.title}
+              </h3>
+              <p className="mx-auto mt-3 max-w-[750px] text-[13px] leading-relaxed text-[#71717a] sm:mt-4 sm:text-[15px] dark:text-zinc-400">
+                {category.body}
+              </p>
 
-                        <div className="mt-3 grid min-h-0 flex-1 gap-4 sm:gap-5 lg:grid-cols-[minmax(0,1.12fr)_minmax(0,0.88fr)]">
-                          {/* left: title + narrative */}
-                          <div className="min-w-0">
-                            <h3 className="font-[var(--font-display)] text-[22px] leading-[1.1] font-bold tracking-tight text-[#3f3f46] sm:text-2xl lg:text-[27px] dark:text-zinc-100">
-                              {cat.title}
-                            </h3>
-                            <p className="mt-2.5 line-clamp-5 text-[14px] leading-snug text-[#71717a] sm:text-sm lg:mt-3 lg:line-clamp-none dark:text-zinc-400">
-                              {cat.body}
-                            </p>
-                          </div>
-
-                          {/* right: what that looks like in practice + tools */}
-                          <div className="flex min-w-0 flex-col lg:border-l lg:border-[#71717a]/15 lg:pl-5 xl:pl-6">
-                            <p className="font-[var(--font-mono)] text-[9.5px] font-medium tracking-[0.22em] text-[#71717a] uppercase dark:text-zinc-500">
-                              In practice
-                            </p>
-                            <ul className="mt-2 space-y-1.5">
-                              {cat.highlights.map((item) => (
-                                <li
-                                  key={item}
-                                  className="flex items-start gap-2 text-[13px] leading-snug text-[#3f3f46] dark:text-zinc-300"
-                                >
-                                  <span
-                                    aria-hidden="true"
-                                    className="mt-[7px] h-[5px] w-[5px] flex-none rotate-45 bg-[#71717a] dark:bg-zinc-500"
-                                  />
-                                  <span>{item}</span>
-                                </li>
-                              ))}
-                            </ul>
-                            <div className="mt-auto flex flex-wrap gap-1.5 pt-4">
-                              {cat.icons.map((icon) => (
-                                <span
-                                  key={icon.id}
-                                  className="cursor-default rounded-full border border-[#71717a]/25 px-2.5 py-1 font-[var(--font-mono)] text-[11px] tracking-[0.03em] text-[#71717a] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#71717a]/45 hover:bg-[#3f3f46]/8 hover:text-[#3f3f46] dark:border-[#71717a]/30 dark:text-zinc-400 dark:hover:border-[#71717a]/50 dark:hover:bg-[#71717a]/15 dark:hover:text-zinc-100"
-                                >
-                                  {icon.label}
-                                </span>
-                              ))}
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    </Card>
-                  ))}
-                </CardSwap>
-              )}
+              <div className="mt-5 flex flex-wrap items-center justify-center gap-2 sm:mt-6">
+                {category.icons.map((icon, index) => (
+                  <span
+                    key={icon.id}
+                    title={icon.label}
+                    className="dial-tool inline-flex min-h-8 items-center gap-2 rounded-full border border-[#71717a]/25 bg-white/70 px-3 py-1.5 text-[11px] font-medium text-[#71717a] transition-[transform,border-color,background-color,color] duration-200 hover:-translate-y-0.5 hover:border-[#71717a]/50 hover:bg-white hover:text-[#3f3f46] dark:border-[#71717a]/30 dark:bg-zinc-100/5 dark:text-zinc-400 dark:hover:border-zinc-400/60 dark:hover:bg-zinc-100/10 dark:hover:text-zinc-100"
+                    style={{ animationDelay: `${120 + index * 45}ms` }}
+                  >
+                    <img
+                      src={icon.file}
+                      alt=""
+                      aria-hidden="true"
+                      className={`h-3.5 w-3.5 flex-none object-contain ${
+                        isDark && DARK_LOGOS.has(icon.id) ? 'dial-tool__logo--light' : ''
+                      }`}
+                      onError={(event) => { event.currentTarget.style.display = 'none'; }}
+                    />
+                    <span>{icon.label}</span>
+                  </span>
+                ))}
+              </div>
             </div>
           </div>
 
-          <div className="flex min-h-0 items-center justify-center lg:translate-y-10">
-            <Shelf category={category} assembled={visible} isDark={isDark} reducedMotion={reducedMotion} />
+          <div
+            role="slider"
+            tabIndex={0}
+            aria-label="Expertise disciplines"
+            aria-valuemin={1}
+            aria-valuemax={EXPERTISE.length}
+            aria-valuenow={activeIndex + 1}
+            aria-valuetext={category.title}
+            aria-describedby="expertise-title"
+            onKeyDown={onWheelKeyDown}
+            className="wheel-slider absolute bottom-[-45px] sm:bottom-[-100px] lg:bottom-[-190px] left-1/2 z-[5] w-[138vw] sm:w-[110vw] max-w-[1340px]"
+            style={{
+              opacity: wheelOpacity,
+              transform: `translateX(-50%) translateY(${wheelShift}px) scale(${wheelScale}) scaleY(0.72)`,
+              transformOrigin: 'center bottom',
+              transition: reducedMotion ? 'none' : 'opacity 420ms linear, transform 720ms cubic-bezier(0.16, 1, 0.3, 1)',
+              pointerEvents: wheelOpacity > 0.75 ? 'auto' : 'none',
+            }}
+          >
+            <ExpertiseWheel
+              activeIndex={activeIndex}
+              reducedMotion={reducedMotion}
+              onSelect={onSelect}
+            />
           </div>
-        </div>
-      </div>
 
-      {/* scoped styles: icon grey/hover rule, assemble pop, orbit accent */}
+          <p className="sr-only" aria-live="polite">
+            Showing {category.title}
+          </p>
+        </div>
+      ) : null}
+
       <style>{`
-        @keyframes icon-pop {
-          from { opacity: 0; transform: scale(0.4) translateY(8px); }
-          to { opacity: 1; transform: scale(1) translateY(0); }
+        .expertise-dial {
+          --wheel-inactive: #e4e4e7;
+          --wheel-hover: #d4d4d8;
+          --wheel-active: #3f3f46;
+          --wheel-active-ink: #ffffff;
+          --wheel-ink: #71717a;
+          --wheel-rim: rgba(113, 113, 122, 0.42);
+          --wheel-ground: #ffffff;
         }
-        .shelf-icon {
+
+        .dark .expertise-dial {
+          --wheel-inactive: #27272a;
+          --wheel-hover: #3f3f46;
+          --wheel-active: #f4f4f5;
+          --wheel-active-ink: #09090b;
+          --wheel-ink: #a1a1aa;
+          --wheel-rim: rgba(161, 161, 170, 0.42);
+          --wheel-ground: #09090b;
+        }
+
+        .expertise-wheel {
+          display: block;
+          width: 100%;
+          height: auto;
+          overflow: visible;
+        }
+
+        .wheel-slider {
+          mask-image: linear-gradient(to bottom, #000 0%, #000 67%, transparent 94%);
+          -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 67%, transparent 94%);
+        }
+
+        .expertise-dial::after {
+          content: ''; position: absolute; inset: auto 0 0; height: 150px;
+          background: linear-gradient(to bottom, transparent, var(--wheel-ground));
+          pointer-events: none; z-index: 6;
+        }
+        @media (max-width: 639px) {
+          .expertise-wheel .wheel-segment__label { font-size: 18px; letter-spacing: -0.025em; }
+          .dial-copy > div { gap: 6px; margin-top: 16px; }
+          .dial-tool { font-size: 10px; padding: 5px 9px; }
+          .expertise-dial::after { height: 75px; }
+        }
+        .wheel-rotor {
+          will-change: transform;
+        }
+
+        .wheel-segment {
           cursor: pointer;
-          transition: transform 200ms ease, filter 200ms ease;
-          filter: drop-shadow(0 3px 3px rgba(63, 63, 70, 0.22));
+          color: var(--wheel-ink);
         }
-        /* Near-black brand marks become light silhouettes in dark mode so
-           they stay legible without a badge behind every icon. */
-        .shelf-icon--light {
-          filter: brightness(0) invert(1) brightness(0.95) drop-shadow(0 3px 4px rgba(0, 0, 0, 0.55));
+
+        .wheel-segment__shape {
+          fill: var(--wheel-inactive);
+          stroke: var(--wheel-ground);
+          stroke-width: 2;
+          transition: fill 360ms ease, opacity 360ms ease;
         }
-        .shelf-plinth {
-          background: linear-gradient(180deg, #ffffff 0%, #d4d4d8 38%, #8f8f98 100%);
-          border: 1px solid rgba(63, 63, 70, 0.32);
-          box-shadow: 0 2px 3px rgba(63, 63, 70, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.95);
-          transition: transform 200ms ease;
+
+        .wheel-segment:hover .wheel-segment__shape {
+          fill: var(--wheel-hover);
         }
-        .dark .shelf-plinth {
-          background: linear-gradient(180deg, #a1a1aa 0%, #52525b 42%, #1f1f23 100%);
-          border-color: rgba(255, 255, 255, 0.14);
-          box-shadow: 0 2px 3px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+
+        .wheel-segment.is-active .wheel-segment__shape {
+          fill: var(--wheel-active);
         }
-        .shelf-item:hover .shelf-icon {
-          transform: translateY(-4px) scale(1.14);
-          filter: drop-shadow(0 6px 7px rgba(63, 63, 70, 0.3));
+
+        .wheel-segment.is-active {
+          color: var(--wheel-active-ink);
         }
-        .shelf-item:hover .shelf-icon--light {
-          filter: brightness(0) invert(1) brightness(1.06) drop-shadow(0 6px 8px rgba(0, 0, 0, 0.7));
+
+        .wheel-segment__icon {
+          color: currentColor;
         }
-        .shelf-item:hover .shelf-plinth {
-          transform: translateX(-50%) translateY(calc(38% + 1px)) scaleX(1.04);
+
+        .wheel-segment__label {
+          fill: currentColor;
+          font-family: var(--font-sans);
+          font-size: 13px;
+          font-weight: 650;
+          letter-spacing: -0.01em;
+          text-anchor: middle;
+        }
+
+        .wheel-rim {
+          fill: none;
+          stroke: var(--wheel-rim);
+          stroke-width: 1;
+        }
+
+        .wheel-rim--inner {
+          opacity: 0.55;
+        }
+
+        .wheel-baseline {
+          fill: none;
+          stroke: var(--wheel-rim);
+          stroke-width: 1;
+        }
+
+        .wheel-pointer {
+          fill: var(--wheel-active);
+          transition: fill 360ms ease;
+        }
+
+        .wheel-slider:focus-visible {
+          outline: none;
+        }
+
+        .wheel-slider:focus-visible .wheel-rim {
+          stroke: var(--wheel-active);
+          stroke-width: 2;
+        }
+
+        .wheel-slider:focus-visible .wheel-pointer {
+          filter: drop-shadow(0 0 5px var(--wheel-rim));
+        }
+
+        .dial-copy {
+          animation: dial-copy-in 520ms cubic-bezier(0.16, 1, 0.3, 1) both;
+        }
+
+        .dial-tool {
+          animation: dial-tool-in 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+        }
+
+        .dial-tool {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          vertical-align: middle;
+          line-height: 1;
+        }
+        .dial-tool img {
+          display: block;
+          width: 16px;
+          height: 16px;
+          flex: 0 0 16px;
+          object-fit: contain;
+        }
+        .dial-tool > span {
+          display: inline-flex;
+          align-items: center;
+          min-height: 16px;
+          line-height: 16px;
+        }
+        .dial-tool__logo--light { filter: brightness(0) invert(1); }
+
+        .expertise-dial ::selection {
+          background: rgba(113, 113, 122, 0.24);
+        }
+
+        @keyframes dial-copy-in {
+          from { opacity: 0; transform: translateY(12px); filter: blur(4px); }
+          to { opacity: 1; transform: translateY(0); filter: blur(0); }
+        }
+
+        @keyframes dial-tool-in {
+          from { opacity: 0; transform: translateY(5px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+
+        @media (max-width: 360px) {
+          .dial-copy h3 { font-size: 25px; }
+          .dial-copy p { font-size: 12px; line-height: 1.5; }
+          .dial-copy .dial-tool { padding: 4px 8px; min-height: 28px; font-size: 10px; }
+          .wheel-slider { width: 138vw; bottom: -35px; }
+        }
+
+        @media (max-height: 620px) and (min-width: 640px) {
+          .dial-copy h3 { font-size: 28px; }
+          .dial-copy p { font-size: 12px; max-width: 640px; }
+          .dial-copy > div { margin-top: 10px; }
+          .wheel-slider { width: 90vw; bottom: -170px; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          .dial-copy,
+          .dial-tool {
+            animation: none !important;
+          }
         }
       `}</style>
     </div>
