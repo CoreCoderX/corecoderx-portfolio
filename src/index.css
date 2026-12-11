@@ -52,3 +52,20 @@
     color: #f4f4f5;
   }
 }
+
+/* Contact ticket notches - desktop only, where the "+" break line shows.
+   The plate is masked open in a half-disc at the top and bottom edge on
+   the break line, so its straight border never crosses the notch; only
+   the curved outline (drawn above the plate) remains. */
+@media (min-width: 1024px) {
+  .contact-notch {
+    -webkit-mask-image:
+      radial-gradient(circle 16px at 41.6667% 0, transparent 15.4px, #000 16px),
+      radial-gradient(circle 16px at 41.6667% 100%, transparent 15.4px, #000 16px);
+    mask-image:
+      radial-gradient(circle 16px at 41.6667% 0, transparent 15.4px, #000 16px),
+      radial-gradient(circle 16px at 41.6667% 100%, transparent 15.4px, #000 16px);
+    -webkit-mask-composite: source-in;
+    mask-composite: intersect;
+  }
+}

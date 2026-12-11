@@ -30,7 +30,9 @@ export interface CertTriPanelProps {
    in the first fifth of the run, which read as a snap rather than a glide. */
 const EASE = 'cubic-bezier(0.4, 0, 0.2, 1)';
 const DUR = 560;
-const SWIPE_THRESHOLD = 46;
+const SWIPE_THRESHOLD = 36;
+/** one wheel gesture must travel this far in total before it pages */
+const WHEEL_THRESHOLD = 26;
 /** movement under this is just a click, not a swipe */
 const MOVE_SUPPRESS = 6;
 
@@ -78,8 +80,12 @@ export default function CertTriPanel({ items, onSelect }: CertTriPanelProps) {
     y: number;
     dx: number;
     dy: number;
+    /** largest horizontal excursion seen during the gesture (signed) */
+    bestDx: number;
+    /** largest vertical excursion seen during the gesture */
+    maxDy: number;
     moved: number;
-    cancelled: boolean;
+    startedAt: number;
   } | null>(null);
   const cleanupRef = useRef<(() => void) | null>(null);
   const stepRef = useRef<(d: number) => void>(() => {});
@@ -192,32 +198,83 @@ export default function CertTriPanel({ items, onSelect }: CertTriPanelProps) {
 
   /* ---- horizontal wheel / trackpad flick -----------------------------
      A trackpad flick is a *stream* of wheel events that keeps flowing
-     from inertia after the fingers stop. The old time-lock expired
-     mid-stream (~440ms), so the tail of one flick fired a second and
-     third step. Instead: one step per stream. A stream starts after a
-     200ms quiet gap, accumulates deltaX, steps once when the total
-     crosses the swipe threshold, and ignores the rest of the stream
-     (still consuming the events) until a new quiet gap opens. */
+     from inertia after the fingers stop. One flick must page once, but
+     a new flick started while the previous momentum still coasts must
+     page again — the exact case that failed: retrying immediately at
+     the same cursor position with no mouse movement in between.
+
+     A gesture ends on whichever comes first:
+       - a quiet gap (momentum events arrive every frame, so 200ms of
+         silence means the tail is over and the next event is new input),
+       - a direction flip,
+       - two consecutive larger deltas that came after a decay: momentum
+         only ever falls, so a delta that turns back up and keeps rising
+         is a finger pushing again. Requiring the decay (and two rises)
+         stops a jittery coast from paging twice.
+     Without the rise test a long coast kept the stream marked "stepped"
+     and swallowed every retry until it fully decayed. */
   useEffect(() => {
-    const el = viewportRef.current;
-    if (!el) return;
-    const stream = { last: 0, acc: 0, stepped: false };
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+    // Listen on the whole section, not just the strip: a trackpad flick
+    // is targeted at whatever sits under the cursor, and after a page
+    // shift that can be the padding around the strip. A horizontal flick
+    // anywhere over the certificates section pages it.
+    const el = viewport.closest('section') ?? viewport;
+    const stream = {
+      last: 0,
+      acc: 0,
+      prevMag: 0,
+      prev2Mag: 0,
+      stepped: false,
+      stepAt: 0,
+      fellSinceStep: false,
+    };
+    const reset = (now: number) => {
+      stream.acc = 0;
+      stream.stepped = false;
+      stream.prevMag = 0;
+      stream.prev2Mag = 0;
+      stream.fellSinceStep = false;
+      stream.last = now;
+    };
     const onWheel = (e: WheelEvent) => {
+      // the fullscreen viewer handles its own input
+      if ((e.target as Element | null)?.closest?.('[role="dialog"]')) return;
+      const now = performance.now();
+      // A pointer gesture should silence the wheel handler, but a missed
+      // pointerup must never disable trackpad paging forever.
+      if (gesture.current && now - gesture.current.startedAt > 900) gesture.current = null;
       if (gesture.current) return;
       if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
       // Consume EVERY horizontal-dominant delta right away — any left
       // unprevented lets Chrome accumulate them into a back/forward
       // navigation gesture.
       e.preventDefault();
-      const now = performance.now();
-      if (now - stream.last > 200) {
-        stream.acc = 0;
-        stream.stepped = false;
-      }
+      const mag = Math.abs(e.deltaX);
+      const gap = now - stream.last;
+      const flipped = stream.acc !== 0 && Math.sign(e.deltaX) !== Math.sign(stream.acc);
+      const climbing =
+        stream.prevMag >= 6 &&
+        stream.prev2Mag >= 6 &&
+        mag > stream.prevMag &&
+        stream.prevMag > stream.prev2Mag;
+      const punt = mag >= 6 && mag > stream.prevMag * 1.6;
+      const retry =
+        stream.stepped &&
+        now - stream.stepAt > 150 &&
+        stream.fellSinceStep &&
+        (climbing || punt);
+      if (gap > 200 || flipped || retry) reset(now);
+      if (stream.stepped && mag < stream.prevMag) stream.fellSinceStep = true;
       stream.last = now;
+      stream.prev2Mag = stream.prevMag;
+      stream.prevMag = mag;
       stream.acc += e.deltaX;
-      if (!stream.stepped && Math.abs(stream.acc) >= SWIPE_THRESHOLD) {
+      if (!stream.stepped && Math.abs(stream.acc) >= WHEEL_THRESHOLD) {
         stream.stepped = true;
+        stream.stepAt = now;
+        stream.fellSinceStep = false;
         stepRef.current(stream.acc > 0 ? 1 : -1);
       }
     };
@@ -227,19 +284,28 @@ export default function CertTriPanel({ items, onSelect }: CertTriPanelProps) {
 
   /* ---- one swipe = one certificate -----------------------------------
      The pointer is tracked on window for the whole gesture, so leaving the
-     strip mid-drag never strands it, and pointercancel (the browser taking
-     over a vertical scroll) simply settles the current drag.            */
+     strip mid-drag never strands it. Judging happens on the *furthest*
+     horizontal excursion of the gesture (and the release point), not on
+     the last move event: a fast flick can lift long before its final
+     pointermove, and browsers may stop delivering moves (or send
+     pointercancel) once they take the gesture over — none of that should
+     discard a swipe the user clearly made.                              */
   const commit = (g: {
     x: number;
     y: number;
     dx: number;
     dy: number;
+    bestDx: number;
+    maxDy: number;
     moved: number;
-    cancelled: boolean;
   }) => {
     gesture.current = null;
     setDragging(false);
     setDragX(0);
+    // furthest horizontal position reached (release can still be further)
+    const dx = Math.abs(g.dx) > Math.abs(g.bestDx) ? g.dx : g.bestDx;
+    const absDx = Math.abs(dx);
+    const absDy = Math.max(Math.abs(g.dy), g.maxDy);
     if (g.moved > MOVE_SUPPRESS) {
       // suppress the release click (and any delayed synthetic click) so
       // a swipe that ends over a side card cannot also page via onClick
@@ -248,18 +314,23 @@ export default function CertTriPanel({ items, onSelect }: CertTriPanelProps) {
         swiped.current = false;
       }, 350);
     }
-    if (
-      !g.cancelled &&
-      Math.abs(g.dx) > SWIPE_THRESHOLD &&
-      Math.abs(g.dx) > Math.abs(g.dy) * 1.15
-    ) {
-      stepRef.current(g.dx < 0 ? 1 : -1);
+    if (absDx > SWIPE_THRESHOLD && absDx > absDy * 1.05) {
+      stepRef.current(dx < 0 ? 1 : -1);
     }
   };
 
   const onDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
-    const g = { x: e.clientX, y: e.clientY, dx: 0, dy: 0, moved: 0, cancelled: false };
+    const g = {
+      x: e.clientX,
+      y: e.clientY,
+      dx: 0,
+      dy: 0,
+      bestDx: 0,
+      maxDy: 0,
+      moved: 0,
+      startedAt: performance.now(),
+    };
     gesture.current = g;
     // cut any in-flight settle so the strip answers the finger immediately
     setDragging(true);
@@ -278,31 +349,32 @@ export default function CertTriPanel({ items, onSelect }: CertTriPanelProps) {
       commit(g);
     }
 
-    function onMove(ev: PointerEvent) {
+    function track(ev: PointerEvent) {
       g.dx = ev.clientX - g.x;
       g.dy = ev.clientY - g.y;
+      if (Math.abs(g.dx) > Math.abs(g.bestDx)) g.bestDx = g.dx;
+      g.maxDy = Math.max(g.maxDy, Math.abs(g.dy));
       g.moved = Math.max(g.moved, Math.abs(g.dx), Math.abs(g.dy));
+    }
+
+    function onMove(ev: PointerEvent) {
       // No early vertical abort: real swipes often start diagonally and
       // straighten out, and killing the gesture on an early vertical
       // blip made fast swipes randomly fail. Dominance is judged once
       // at release; true scroll takeovers arrive as pointercancel.
+      track(ev);
       setDragX(g.dx);
     }
 
     function onUp(ev: PointerEvent) {
-      // Judge the gesture by where the finger actually lifted, not by
-      // the last move event — a fast flick's final move can still be
-      // under threshold while the release point is well past it.
-      g.dx = ev.clientX - g.x;
-      g.dy = ev.clientY - g.y;
-      g.moved = Math.max(g.moved, Math.abs(g.dx), Math.abs(g.dy));
+      track(ev);
       finish();
     }
 
     function onCancel() {
-      // The browser claimed this gesture (scroll takeover) or the
-      // window lost focus — settle the drag without paging.
-      g.cancelled = true;
+      // The browser claimed this gesture (scroll takeover / system
+      // gesture). Keep whatever horizontal travel the user already made
+      // — commit() decides whether it was a swipe or a scroll.
       finish();
     }
 
