@@ -15,6 +15,21 @@
     --graphite-primary: #3f3f46;
     --graphite-secondary: #71717a;
     color-scheme: light;
+    /* Height of the pinned scroll stages (projects, journey): the large
+       viewport, so a phone sweeps one stage per screen with no browser bars
+       cutting across it. Follows the fullscreen state the immersive module
+       toggles. */
+    --stage-h: 100svh;
+  }
+
+  @supports (height: 100lvh) {
+    :root {
+      --stage-h: 100lvh;
+    }
+  }
+
+  :root[data-immersive='on'] {
+    --stage-h: 100lvh;
   }
 
   .dark {
@@ -25,6 +40,7 @@
     font-family: var(--font-sans);
     scroll-behavior: smooth;
     background-color: #ffffff;
+    overscroll-behavior: none;
     overscroll-behavior-y: none;
     /* Horizontal swipes belong to the page (the certificate strip and the
        contact form page between them) — never to the browser's
@@ -42,6 +58,10 @@
     min-height: 100svh;
     background-color: #ffffff;
     color: #3f3f46;
+    /* The document is the only scroller. Without this, a scroll that
+       reaches a pinned stage (or the end of the page) chains up to the
+       browser, which on a phone brings its bars back over the portfolio. */
+    overscroll-behavior: none;
     overscroll-behavior-y: none;
     overscroll-behavior-x: none;
     transition: background-color 260ms ease, color 260ms ease;

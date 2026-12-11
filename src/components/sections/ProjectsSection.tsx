@@ -259,7 +259,7 @@ export default function ProjectsSection() {
       {/* ---------- Scroll track ---------- */}
       <div ref={trackRef} className="relative h-[340vh]">
         <div
-          className="sticky top-0 h-[100svh] overflow-hidden bg-white supports-[height:100lvh]:h-[100lvh] dark:bg-[#09090b]"
+          className="sticky top-0 h-[var(--stage-h)] overflow-hidden bg-white dark:bg-[#09090b]"
           style={{ touchAction: 'pan-y' }}
         >
           {/* background: same AeroShards plus-marker field as the Hero */}

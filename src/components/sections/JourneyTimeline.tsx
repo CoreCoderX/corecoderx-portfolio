@@ -314,7 +314,7 @@ export default function JourneyTimeline() {
       <div ref={trackRef} className="relative h-[1500vh]">
         <div
           ref={stageRef}
-          className="sticky top-0 h-[100svh] overflow-hidden supports-[height:100lvh]:h-[100lvh]"
+          className="sticky top-0 h-[var(--stage-h)] overflow-hidden"
           style={{ touchAction: 'pan-y' }}
         >
           {/* background: same AeroShards plus-marker field as the Hero */}
