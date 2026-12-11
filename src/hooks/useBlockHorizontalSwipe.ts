@@ -11,13 +11,17 @@ import { useEffect, type RefObject } from 'react';
  *
  * Two input paths are blocked:
  *  - touchmove (non-passive): horizontal-dominant movement is prevented.
- *  - wheel (capture, non-passive): ANY horizontal-dominant deltaX is
+ *  - wheel (bubble, non-passive): ANY horizontal-dominant deltaX is
  *    prevented, however small. Trackpad swipes arrive as a stream of
  *    tiny wheel deltas; if even the small ones go unprevented, Chrome
  *    accumulates them and fires its history-navigation gesture before
- *    any single large delta could be handled. preventDefault here does
- *    not stop propagation, so inner pager wheel handlers still receive
- *    the event and can page on a proper flick.
+ *    any single large delta could be handled.
+ *
+ * The wheel listener bubbles rather than captures on purpose: a capture
+ * listener is the first to run, so cancelling there delivers the event to
+ * the section's own pager already marked defaultPrevented (and Chrome
+ * treats it as non-cancelable), which silently kills its paging. By the
+ * time this runs the pager has already read the delta.
  */
 export default function useBlockHorizontalSwipe<T extends HTMLElement>(
   ref: RefObject<T | null>,
@@ -60,14 +64,14 @@ export default function useBlockHorizontalSwipe<T extends HTMLElement>(
     el.addEventListener('touchmove', onMove, { passive: false });
     el.addEventListener('touchend', onStop, { passive: true });
     el.addEventListener('touchcancel', onStop, { passive: true });
-    el.addEventListener('wheel', onWheel, { passive: false, capture: true });
+    el.addEventListener('wheel', onWheel, { passive: false });
 
     return () => {
       el.removeEventListener('touchstart', onStart);
       el.removeEventListener('touchmove', onMove);
       el.removeEventListener('touchend', onStop);
       el.removeEventListener('touchcancel', onStop);
-      el.removeEventListener('wheel', onWheel, { capture: true });
+      el.removeEventListener('wheel', onWheel);
     };
   }, [ref]);
 }
