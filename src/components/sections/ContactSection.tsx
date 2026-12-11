@@ -148,14 +148,15 @@ export default function ContactSection() {
               {/* form — right side of the break line, level with sprite */}
               <Reveal
                 delay={60}
-                className="relative z-10 order-2 flex flex-col border-t border-[#71717a]/15 px-5 py-7 sm:px-8 lg:col-span-7 lg:row-span-2 lg:border-t-0 lg:px-10 lg:py-10 dark:border-white/10"
+                className="relative z-10 order-2 flex flex-col px-5 py-7 sm:px-8 lg:col-span-7 lg:row-span-2 lg:px-10 lg:py-10"
               >
                 <ContactForm onType={pulseBlink} />
               </Reveal>
 
               {/* copy + bare links — under the sprite on desktop,
                   below the form on mobile */}
-              <Reveal delay={80} className="relative z-10 order-3 border-t border-[#71717a]/15 px-6 pt-7 pb-9 text-center sm:px-8 lg:col-span-5 lg:border-t-0 lg:pt-6 lg:pb-11 dark:border-white/10">
+              {/* on mobile the sprite leads straight into the form: no rules */}
+              <Reveal delay={80} className="relative z-10 order-3 px-6 pt-7 pb-9 text-center sm:px-8 lg:col-span-5 lg:pt-6 lg:pb-11">
                 <h3 className="font-[var(--font-display)] text-[clamp(28px,2.6vw,38px)] leading-[1.05] font-bold tracking-[-0.03em] text-[#3f3f46] dark:text-zinc-100">
                   Let&rsquo;s connect.
                 </h3>

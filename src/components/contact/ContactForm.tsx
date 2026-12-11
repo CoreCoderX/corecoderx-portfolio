@@ -306,8 +306,9 @@ export default function ContactForm({ onType }: ContactFormProps) {
     );
   };
 
+  /* mobile: the send button is the one action, centred under the fields */
   const cta = (ch: Channel) => (
-    <div className="mt-7 flex flex-wrap items-center justify-between gap-4">
+    <div className="mt-7 flex flex-col items-start gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-4">
       <p className="font-[var(--font-mono)] text-[10px] tracking-[0.14em] text-[#71717a] uppercase dark:text-zinc-500">
         {ch === 'email' ? 'Direct email' : 'Telegram DM'}
         <span aria-hidden className="mx-1.5">·</span>
@@ -316,7 +317,7 @@ export default function ContactForm({ onType }: ContactFormProps) {
       <button
         type="submit"
         disabled={status === 'sending'}
-        className="group/cta inline-flex h-10 cursor-pointer items-center gap-2.5 rounded-full bg-[#3f3f46] pr-1.5 pl-4 text-[13px] font-medium text-white transition-colors duration-200 hover:bg-black focus:outline-none focus-visible:ring-2 focus-visible:ring-[#3f3f46] focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-70 dark:bg-zinc-200 dark:text-[#09090b] dark:hover:bg-white dark:focus-visible:ring-zinc-200"
+        className="group/cta inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2.5 rounded-full bg-[#3f3f46] pr-1.5 pl-4 text-[13px] font-medium text-white transition-colors duration-200 hover:bg-black focus:outline-none focus-visible:ring-2 focus-visible:ring-[#3f3f46] focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-70 sm:w-auto dark:bg-zinc-200 dark:text-[#09090b] dark:hover:bg-white dark:focus-visible:ring-zinc-200"
       >
         {status === 'sending' ? 'Sending…' : ch === 'email' ? 'Send message' : 'Send on Telegram'}
         <span
