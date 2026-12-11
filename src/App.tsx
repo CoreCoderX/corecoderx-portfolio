@@ -8,17 +8,14 @@ import CertificationsSection from './components/sections/CertificationsSection';
 import ContactSection from './components/sections/ContactSection';
 import ProjectsSection from './components/sections/ProjectsSection';
 import { ThemeProvider } from './context/ThemeContext';
-import { primeImmersiveOnFirstGesture, syncImmersive } from './lib/immersive';
+import { syncImmersive } from './lib/immersive';
 
 export default function App() {
   useEffect(() => {
+    // mirrors the browser's fullscreen state; never asks for it itself
     syncImmersive();
-    const release = primeImmersiveOnFirstGesture();
     document.addEventListener('fullscreenchange', syncImmersive);
-    return () => {
-      release();
-      document.removeEventListener('fullscreenchange', syncImmersive);
-    };
+    return () => document.removeEventListener('fullscreenchange', syncImmersive);
   }, []);
 
   return (

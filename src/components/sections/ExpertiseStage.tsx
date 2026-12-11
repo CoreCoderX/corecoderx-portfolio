@@ -78,7 +78,11 @@ export default function ExpertiseStage({
     <div
       id="expertise-stage"
       aria-hidden={!visible}
-      className={`absolute inset-0 z-[7] overflow-hidden transition-opacity duration-500 ${
+      // No clipping, on purpose. On a phone the wheel sits low and its lower
+      // half must paint over the card strip that follows the stage; clipping
+      // it here cut the wheel in half, so it read as missing. The page never
+      // scrolls sideways, so an unpainted gutter is not a risk.
+      className={`absolute inset-0 z-[7] transition-opacity duration-500 ${
         visible ? 'opacity-100' : 'pointer-events-none opacity-0'
       }`}
     >

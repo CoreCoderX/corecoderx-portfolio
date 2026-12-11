@@ -314,7 +314,11 @@ export default function JourneyTimeline() {
       <div ref={trackRef} className="relative h-[1500vh]">
         <div
           ref={stageRef}
-          className="sticky top-0 h-[var(--stage-h)] overflow-hidden"
+          // No clipping, on purpose. Chrome on Android brings its bars back on
+          // any scroll towards the top, and they then cover the top of the
+          // screen — and with it this dial. Letting the wheel paint past the
+          // stage's box keeps it visible in the strip that is left.
+          className="sticky top-0 h-[var(--stage-h)]"
           style={{ touchAction: 'pan-y' }}
         >
           {/* background: same AeroShards plus-marker field as the Hero */}
