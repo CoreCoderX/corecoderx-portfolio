@@ -26,6 +26,10 @@
     scroll-behavior: smooth;
     background-color: #ffffff;
     overscroll-behavior-y: none;
+    /* Horizontal swipes belong to the page (the certificate strip and the
+       contact form page between them) — never to the browser's
+       swipe-to-go-back / forward gesture. */
+    overscroll-behavior-x: contain;
   }
 
   html.dark {
@@ -38,6 +42,7 @@
     background-color: #ffffff;
     color: #3f3f46;
     overscroll-behavior-y: none;
+    overscroll-behavior-x: contain;
     transition: background-color 260ms ease, color 260ms ease;
   }
 

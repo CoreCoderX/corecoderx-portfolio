@@ -6,11 +6,12 @@ import { useTheme } from '../../context/ThemeContext';
    and opens into its story beside the certificate, the side cards take
    20% each and show just the picture.
 
-   Paging is now intentional and discrete: one horizontal swipe, one
-   trackpad flick or one arrow key advances exactly one certificate. The
-   strip is a single transformed track (no native scroller), so the
-   transition duration and easing are fully under our control and the
-   old per-frame scroll-driven bend loop is gone — smoother, lighter. */
+   Paging is intentional and discrete: one horizontal swipe, one trackpad
+   flick or one arrow key advances exactly one certificate. While the
+   pointer is down the strip tracks it 1:1 (no dead zone between the
+   gesture and the motion); on release it settles onto the neighbouring
+   card with a single eased transform — no native scroller, no per-frame
+   bend loop, so the duration and easing are entirely ours. */
 
 export interface CertSlide {
   image: string;
@@ -25,9 +26,13 @@ export interface CertTriPanelProps {
   onSelect?: (index: number, from: HTMLElement | null) => void;
 }
 
-const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
-const DUR = 620;
+/* Even, unhurried ease — the old quintic curve landed ~70% of the distance
+   in the first fifth of the run, which read as a snap rather than a glide. */
+const EASE = 'cubic-bezier(0.4, 0, 0.2, 1)';
+const DUR = 560;
 const SWIPE_THRESHOLD = 46;
+/** movement under this is just a click, not a swipe */
+const MOVE_SUPPRESS = 6;
 
 const pad2 = (v: number) => String(v).padStart(2, '0');
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -46,6 +51,8 @@ export default function CertTriPanel({ items, onSelect }: CertTriPanelProps) {
   const [width, setWidth] = useState(0);
   const [narrow, setNarrow] = useState(false);
   const [instant, setInstant] = useState(true);
+  const [dragging, setDragging] = useState(false);
+  const [dragX, setDragX] = useState(0);
   const [reduce] = useState(
     () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   );
@@ -53,6 +60,8 @@ export default function CertTriPanel({ items, onSelect }: CertTriPanelProps) {
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const jumpTimer = useRef(0);
   const swiped = useRef(false);
+  const gesture = useRef<{ x: number; y: number; dx: number; dy: number; moved: number } | null>(null);
+  const cleanupRef = useRef<(() => void) | null>(null);
   const stepRef = useRef<(d: number) => void>(() => {});
 
   // geometry (percent of the strip): side cards 20%, centre 60% of what the
@@ -61,7 +70,7 @@ export default function CertTriPanel({ items, onSelect }: CertTriPanelProps) {
   const S = narrow ? 8 : (100 - 2 * G) * 0.2;
   const C = 100 - 2 * G - 2 * S;
 
-  // centre the current slot in the viewport
+  // centre the current slot in the viewport, then follow the pointer
   const offset = width / 2 - ((S + cur * (C + G) + C / 2) / 100) * width;
   const dur = reduce ? 0 : DUR;
 
@@ -100,13 +109,21 @@ export default function CertTriPanel({ items, onSelect }: CertTriPanelProps) {
     };
   }, [width]);
 
-  useEffect(() => () => window.clearTimeout(jumpTimer.current), []);
+  useEffect(
+    () => () => {
+      window.clearTimeout(jumpTimer.current);
+      cleanupRef.current?.();
+    },
+    [],
+  );
 
   /* ---- discrete paging ------------------------------------------------ */
   const instantTimers = useRef<number[]>([]);
 
   const jumpTo = (target: number) => {
     setInstant(true);
+    setDragging(false);
+    setDragX(0);
     curRef.current = target;
     setCur(target);
     // Drop the no-transition flag once the jump has painted, so the next
@@ -149,6 +166,7 @@ export default function CertTriPanel({ items, onSelect }: CertTriPanelProps) {
     if (!el) return;
     let lock = 0;
     const onWheel = (e: WheelEvent) => {
+      if (gesture.current) return;
       if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) || Math.abs(e.deltaX) < 10) return;
       e.preventDefault();
       const now = performance.now();
@@ -160,28 +178,67 @@ export default function CertTriPanel({ items, onSelect }: CertTriPanelProps) {
     return () => el.removeEventListener('wheel', onWheel);
   }, []);
 
-  /* ---- one touch / drag swipe = one certificate ---------------------- */
-  const gesture = useRef<{ x: number; y: number } | null>(null);
-  const onDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0) return;
-    gesture.current = { x: e.clientX, y: e.clientY };
-  };
-  const onUp = (e: React.PointerEvent<HTMLDivElement>) => {
-    const g = gesture.current;
+  /* ---- one swipe = one certificate -----------------------------------
+     The pointer is tracked on window for the whole gesture, so leaving the
+     strip mid-drag never strands it, and pointercancel (the browser taking
+     over a vertical scroll) simply settles the current drag.            */
+  const commit = (g: { x: number; y: number; dx: number; dy: number; moved: number }) => {
     gesture.current = null;
-    if (!g) return;
-    const dx = e.clientX - g.x;
-    const dy = e.clientY - g.y;
-    if (Math.abs(dx) > SWIPE_THRESHOLD && Math.abs(dx) > Math.abs(dy) * 1.15) {
+    setDragging(false);
+    setDragX(0);
+    if (g.moved > MOVE_SUPPRESS) {
       swiped.current = true;
       window.setTimeout(() => {
         swiped.current = false;
-      }, 80);
-      stepRef.current(dx < 0 ? 1 : -1);
+      }, 140);
+    }
+    if (Math.abs(g.dx) > SWIPE_THRESHOLD && Math.abs(g.dx) > Math.abs(g.dy) * 1.15) {
+      stepRef.current(g.dx < 0 ? 1 : -1);
     }
   };
-  const onCancel = () => {
-    gesture.current = null;
+
+  const onDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    const g = { x: e.clientX, y: e.clientY, dx: 0, dy: 0, moved: 0 };
+    gesture.current = g;
+    // cut any in-flight settle so the strip answers the finger immediately
+    setDragging(true);
+
+    function detach() {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      window.removeEventListener('blur', onUp);
+      if (cleanupRef.current === detach) cleanupRef.current = null;
+    }
+
+    function finish() {
+      detach();
+      if (gesture.current !== g) return;
+      commit(g);
+    }
+
+    function onMove(ev: PointerEvent) {
+      g.dx = ev.clientX - g.x;
+      g.dy = ev.clientY - g.y;
+      g.moved = Math.max(g.moved, Math.abs(g.dx), Math.abs(g.dy));
+      // a vertical drag is a page scroll, not a swipe
+      if (Math.abs(g.dy) > 16 && Math.abs(g.dy) > Math.abs(g.dx) * 1.4) {
+        finish();
+        return;
+      }
+      setDragX(g.dx);
+    }
+
+    function onUp() {
+      finish();
+    }
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+    window.addEventListener('blur', onUp);
+    cleanupRef.current = detach;
   };
 
   return (
@@ -199,14 +256,13 @@ export default function CertTriPanel({ items, onSelect }: CertTriPanelProps) {
         style={{
           height: narrow ? 'min(132vw, 620px)' : 'clamp(430px, 60vh, 720px)',
           touchAction: 'pan-y',
+          overscrollBehaviorX: 'contain',
         }}
         tabIndex={0}
         role="region"
         aria-roledescription="carousel"
         aria-label="Certificates — swipe or use arrow keys"
         onPointerDown={onDown}
-        onPointerUp={onUp}
-        onPointerCancel={onCancel}
         onKeyDown={(e) => {
           if (e.key === 'ArrowLeft') {
             e.preventDefault();
@@ -221,8 +277,9 @@ export default function CertTriPanel({ items, onSelect }: CertTriPanelProps) {
           className="flex h-full"
           style={{
             gap: `${G}%`,
-            transform: `translate3d(${offset}px, 0, 0)`,
-            transition: instant || !width ? 'none' : `transform ${dur}ms ${EASE}`,
+            transform: `translate3d(${offset + dragX}px, 0, 0)`,
+            transition:
+              dragging || instant || !width ? 'none' : `transform ${dur}ms ${EASE}`,
             willChange: 'transform',
             ['--cw' as string]: `${(width * C) / 100}px`,
           }}
@@ -257,8 +314,12 @@ export default function CertTriPanel({ items, onSelect }: CertTriPanelProps) {
                 <div
                   className="absolute inset-0"
                   style={{
-                    filter:
-                      'drop-shadow(0 26px 44px rgba(9,9,11,0.13)) drop-shadow(0 2px 6px rgba(9,9,11,0.06))',
+                    // Light mode: keep the blur tight. The old 44px blur from
+                    // both neighbouring cards filled the whole gap between
+                    // them, reading as a solid grey slab on white.
+                    filter: isDark
+                      ? 'drop-shadow(0 26px 44px rgba(9,9,11,0.35)) drop-shadow(0 2px 6px rgba(9,9,11,0.18))'
+                      : 'drop-shadow(0 10px 14px rgba(9,9,11,0.09)) drop-shadow(0 1px 3px rgba(9,9,11,0.05))',
                   }}
                 >
                   <div className="absolute inset-0 overflow-hidden rounded-[18px] bg-white dark:bg-[#18181b]">
@@ -368,8 +429,9 @@ export default function CertTriPanel({ items, onSelect }: CertTriPanelProps) {
                       data-cert-img
                       className="absolute overflow-hidden rounded-[14px] bg-white"
                       style={{
-                        boxShadow:
-                          '0 12px 32px rgba(9,9,11,0.12), 0 2px 8px rgba(9,9,11,0.06)',
+                        boxShadow: isDark
+                          ? '0 12px 32px rgba(9,9,11,0.35), 0 2px 8px rgba(9,9,11,0.18)'
+                          : '0 8px 16px rgba(9,9,11,0.08), 0 2px 6px rgba(9,9,11,0.05)',
                         top: 8,
                         right: o > 0 ? 0 : 8,
                         left: on && !narrow ? 'calc(var(--cw) * 0.4)' : o < 0 ? 0 : 8,

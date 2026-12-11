@@ -19,8 +19,9 @@ import usePrefersReducedMotion from '../../hooks/usePrefersReducedMotion';
 /*                    each next card rises as the previous settles      */
 /*   [0.80, 1]        finished stack holds, then scrolls away          */
 /*                                                                     */
-/* The "Projects" heading is pinned above the stack for the whole      */
-/* stage — it never fades or flies out.                                */
+/* The "Projects" heading sits in normal flow above the stage, so it   */
+/* scrolls up and away as the stage pins — it does not hover over the  */
+/* stacking cards.                                                       */
 /*                                                                     */
 /* Entrances are continuous scroll-scrubbed transforms (reactbits      */
 /* scroll-stack model) with light exponential smoothing — the next     */
@@ -118,8 +119,8 @@ export default function ProjectsSection() {
       pointer.sx += (wantX - pointer.sx) * Math.min(1, dt * 3.2);
       pointer.sy += (wantY - pointer.sy) * Math.min(1, dt * 3.2);
 
-      // The first card rides in as the stage approaches the viewport; the
-      // "Projects" heading above the stack stays put for the whole stage.
+      // The first card rides in as the stage approaches the viewport (the
+      // heading above it has already scrolled up by then).
       const trackRect = track.getBoundingClientRect();
       const tin = Math.min(
         1,
@@ -249,6 +250,12 @@ export default function ProjectsSection() {
       aria-label="Projects"
       className="relative w-full overflow-clip bg-white text-[#3f3f46] transition-colors duration-300 dark:bg-[#09090b] dark:text-zinc-100"
     >
+      {/* Title — normal flow above the pinned stage, so it scrolls up and
+          away as the stage pins instead of staying fixed over the stack. */}
+      <div className="relative z-10 px-5 pt-[12vh] pb-[6vh] sm:px-8 md:px-10 lg:px-12 lg:pt-[14vh] xl:px-16 2xl:px-24">
+        <SectionHeading title="Projects" centered />
+      </div>
+
       {/* ---------- Scroll track ---------- */}
       <div ref={trackRef} className="relative h-[340vh]">
         <div
@@ -284,13 +291,6 @@ export default function ProjectsSection() {
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 z-[1] bg-gradient-to-b from-white/45 via-transparent to-white/45 dark:from-[#09090b]/45 dark:via-transparent dark:to-[#09090b]/45"
           />
-
-          {/* Title — centered above the stack, visible for the whole stage */}
-          <div className="pointer-events-none absolute inset-x-0 top-[12%] z-20 px-5 sm:top-[10%] sm:px-8 md:px-10 lg:top-[5%] lg:px-12 xl:px-16 2xl:px-24">
-            <div className="pointer-events-auto">
-              <SectionHeading title="Projects" centered />
-            </div>
-          </div>
 
           {/* Card stack — continuous scrubbed entrances */}
           <div className="absolute inset-0 z-10">

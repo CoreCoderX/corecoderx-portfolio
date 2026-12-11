@@ -29,26 +29,25 @@ export default function Hero() {
   const [bgFailed, setBgFailed] = useState(false);
   const reducedMotion = usePrefersReducedMotion();
   const [entered, setEntered] = useState(false);
-  const [viewportHeight, setViewportHeight] = useState(() =>
-    typeof window !== 'undefined' ? window.innerHeight : 900
+
+  // Browser zoom multiplies devicePixelRatio (device pixels per CSS pixel),
+  // so the ratio against the value we loaded with *is* the zoom level. The
+  // badge's `size` is a fraction of the stage: at 100% zoom it must stay
+  // exactly 0.64 (the normal look), and it scales down with the page when
+  // the user zooms out instead of holding its physical size.
+  const [baseDpr] = useState(() =>
+    typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1
   );
+  const [zoom, setZoom] = useState(1);
 
   useEffect(() => {
-    const onResize = () => setViewportHeight(window.innerHeight);
-    onResize();
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, []);
+    const update = () => setZoom((window.devicePixelRatio || 1) / baseDpr);
+    update();
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  }, [baseDpr]);
 
-  // Browser zoom changes how many CSS pixels the window holds. The badge's
-  // `size` is a fraction of the stage, so left alone it would keep the same
-  // physical size while the rest of the page zooms. Scale the fraction by
-  // the inverse of the viewport height so the card has a roughly constant
-  // CSS size — i.e. it zooms proportionally with everything else.
-  const desktopBadgeSize = Math.min(
-    0.9,
-    0.64 * (900 / Math.max(360, viewportHeight)),
-  );
+  const desktopBadgeSize = Math.min(0.9, Math.max(0.15, 0.64 * zoom));
 
   useEffect(() => {
     if (reducedMotion) return;
@@ -135,20 +134,8 @@ export default function Hero() {
       {/* Layer 3: Hero Content */}
       <div className="pointer-events-none relative z-20 mx-auto flex w-full flex-1 flex-col justify-between px-5 pt-24 pb-8 sm:px-8 sm:pt-28 md:px-10 lg:justify-center lg:px-12 lg:py-24 xl:px-16 2xl:px-24">
         <div className="mx-auto flex w-full max-w-2xl flex-col items-center text-center lg:mx-0 lg:w-[52%] lg:max-w-4xl lg:items-start lg:text-left">
-          {/* Status Indicator */}
-          <div
-            {...enter(
-              'pointer-events-auto mb-4 inline-flex items-center gap-2.5 rounded-full border border-[#71717a]/30 bg-white/75 px-3.5 py-1.5 text-[11px] font-medium tracking-[0.14em] uppercase text-[#3f3f46] backdrop-blur-md dark:border-[#71717a]/35 dark:bg-[#09090b]/70 dark:text-zinc-300',
-            )}
-          >
-            <span className="relative flex h-2 w-2">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#71717a] opacity-70" />
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-[#3f3f46] dark:bg-zinc-200" />
-            </span>
-            <span>{PROFILE.badgeStatus}</span>
-          </div>
-
-          {/* Subtle Kicker */}
+          {/* Subtle Kicker — the status pill above it is gone, so the
+              wordmark block now leads the column. */}
           <p
             {...enter(
               'mb-1 font-[var(--font-mono)] text-xs font-medium tracking-[0.2em] uppercase text-[#71717a] sm:text-sm',

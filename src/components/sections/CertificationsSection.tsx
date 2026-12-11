@@ -6,6 +6,7 @@ import { CERTIFICATES } from '../../data/certifications';
 import AeroShards from '../reactbits/AeroShards';
 import { useTheme } from '../../context/ThemeContext';
 import { GRAPHITE_COLORS } from '../../data/profile';
+import useBlockHorizontalSwipe from '../../hooks/useBlockHorizontalSwipe';
 
 /* ------------------------------------------------------------------ */
 /* Certifications — the certificate strip                              */
@@ -23,6 +24,10 @@ export default function CertificationsSection() {
   const [closing, setClosing] = useState(false);
   // the panel the certificate opened from: the viewer grows out of it
   const [origin, setOrigin] = useState<HTMLElement | null>(null);
+  const sectionRef = useRef<HTMLElement | null>(null);
+  // a horizontal swipe here pages the strip — it must never hand the
+  // gesture to the browser's back / forward navigation
+  useBlockHorizontalSwipe(sectionRef);
 
   const openViewer = (i: number, from?: HTMLElement | null) => {
     setOrigin(from ?? null);
@@ -60,6 +65,7 @@ export default function CertificationsSection() {
 
   return (
     <section
+      ref={sectionRef}
       id="certifications"
       aria-label="Certifications"
       className="relative w-full overflow-clip bg-white text-[#3f3f46] transition-colors duration-300 dark:bg-[#09090b] dark:text-zinc-100"

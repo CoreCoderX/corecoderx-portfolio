@@ -27,8 +27,10 @@ type Errors = Partial<Record<'email' | 'message', string>>;
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PAGES: Channel[] = ['email', 'telegram'];
-const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
-const DUR = 520;
+/* A gentle, even ease: the old quintic curve covered ~70% of the distance in
+   the first fifth of the run, which read as a snap followed by a crawl. */
+const EASE = 'cubic-bezier(0.4, 0, 0.2, 1)';
+const DUR = 560;
 const SWIPE_THRESHOLD = 46;
 
 async function deliverContact(payload: { channel: Channel } & Fields): Promise<void> {
@@ -187,7 +189,7 @@ export default function ContactForm({ onType }: ContactFormProps) {
   const pageFields = (ch: Channel) => {
     const err = errors[ch];
     return (
-      <div className="space-y-4">
+      <div className="flex-1 space-y-4">
         <div>
           <div className="flex items-center justify-between gap-3">
             <label htmlFor={IDS[ch].name} className="text-[13px] font-medium text-[#3f3f46] dark:text-zinc-200">
@@ -273,7 +275,7 @@ export default function ContactForm({ onType }: ContactFormProps) {
   };
 
   const cta = (ch: Channel) => (
-    <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-[#71717a]/15 pt-5 dark:border-[#71717a]/20">
+    <div className="mt-7 flex flex-wrap items-center justify-between gap-4">
       <p className="font-[var(--font-mono)] text-[10px] tracking-[0.14em] text-[#71717a] uppercase dark:text-zinc-500">
         {ch === 'email' ? 'Direct email' : 'Telegram DM'}
         <span aria-hidden className="mx-1.5">·</span>
@@ -307,12 +309,6 @@ export default function ContactForm({ onType }: ContactFormProps) {
         aria-hidden
         className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-[#71717a]/30 to-transparent dark:via-white/10"
       />
-      {/* corner markers — same plus motif as the AeroShards field */}
-      <span aria-hidden className="pointer-events-none absolute top-2.5 left-3 font-[var(--font-mono)] text-[10px] text-[#71717a]/50 dark:text-zinc-500/70">+</span>
-      <span aria-hidden className="pointer-events-none absolute top-2.5 right-3 font-[var(--font-mono)] text-[10px] text-[#71717a]/50 dark:text-zinc-500/70">+</span>
-      <span aria-hidden className="pointer-events-none absolute bottom-2.5 left-3 font-[var(--font-mono)] text-[10px] text-[#71717a]/50 dark:text-zinc-500/70">+</span>
-      <span aria-hidden className="pointer-events-none absolute right-3 bottom-2.5 font-[var(--font-mono)] text-[10px] text-[#71717a]/50 dark:text-zinc-500/70">+</span>
-
       {/* mono header row */}
       <div className="relative z-10 flex items-center gap-3 font-[var(--font-mono)] text-[10.5px] font-medium tracking-[0.18em] text-[#71717a] uppercase dark:text-zinc-400">
         <span>01</span>
