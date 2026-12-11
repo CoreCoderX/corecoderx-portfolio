@@ -172,9 +172,6 @@ export default function ExpertiseStage({
             </div>
           </div>
 
-          {/* Phone: lift the dial. A phone browser bar covers the bottom ~80px
-              of the screen, and at the desktop offset that bar sliced the
-              active wedge in half. The height stays the SVG's natural one. */}
           <div
             role="slider"
             tabIndex={0}
@@ -185,7 +182,7 @@ export default function ExpertiseStage({
             aria-valuetext={category.title}
             aria-describedby="expertise-title"
             onKeyDown={onWheelKeyDown}
-            className="wheel-slider absolute bottom-[-45px] left-1/2 z-[5] w-[138vw] max-w-[1340px] sm:bottom-[-100px] sm:w-[110vw] max-sm:bottom-[1px] lg:bottom-[-190px]"
+            className="wheel-slider absolute bottom-[-45px] sm:bottom-[-100px] lg:bottom-[-190px] left-1/2 z-[5] w-[138vw] sm:w-[110vw] max-w-[1340px]"
             style={{
               opacity: wheelOpacity,
               transform: `translateX(-50%) translateY(${wheelShift}px) scale(${wheelScale}) scaleY(0.72)`,
