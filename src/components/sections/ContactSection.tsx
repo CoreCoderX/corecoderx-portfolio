@@ -51,7 +51,7 @@ export default function ContactSection() {
       className="relative w-full overflow-clip bg-white text-[#3f3f46] transition-colors duration-300 dark:bg-[#09090b] dark:text-zinc-100"
     >
       {!bgFailed && (
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 opacity-70 dark:opacity-90">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 opacity-85 dark:opacity-100">
           <AeroShards
             shardColor={GRAPHITE_COLORS.primary}
             accentColor={GRAPHITE_COLORS.secondary}
@@ -72,7 +72,7 @@ export default function ContactSection() {
 
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-[1] bg-gradient-to-b from-white/30 via-white/5 to-white/30 dark:from-[#09090b]/30 dark:via-[#09090b]/5 dark:to-[#09090b]/30"
+        className="pointer-events-none absolute inset-0 z-[1] bg-gradient-to-b from-white/20 via-transparent to-white/20 dark:from-[#09090b]/20 dark:via-transparent dark:to-[#09090b]/20"
       />
 
       <div className="relative z-10 mx-auto w-full max-w-[1440px] px-5 py-[10vh] sm:px-8 lg:px-12 lg:py-[11vh] xl:px-16 2xl:px-24">
@@ -83,10 +83,29 @@ export default function ContactSection() {
 
         {/* the panel: sprite/copy column on the left, form on the right */}
         <Reveal className="mt-10 lg:mt-12">
-          <div className="mx-auto grid w-full max-w-[1240px] overflow-hidden rounded-[28px] border border-[#71717a]/25 bg-white/45 shadow-[inset_0_1px_0_rgba(255,255,255,0.65),0_32px_80px_-32px_rgba(9,9,11,0.22)] backdrop-blur-xl backdrop-saturate-150 lg:grid-cols-12 dark:border-white/10 dark:bg-[#0f0f12]/45 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_32px_90px_-32px_rgba(0,0,0,0.8)]">
+          <div className="relative mx-auto grid w-full max-w-[1240px] overflow-hidden rounded-[28px] border border-[#71717a]/25 bg-gradient-to-br from-white/60 via-white/35 to-white/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.7),inset_0_-1px_0_rgba(9,9,11,0.05),0_40px_90px_-32px_rgba(9,9,11,0.28)] ring-1 ring-white/50 ring-inset backdrop-blur-xl backdrop-saturate-150 lg:grid-cols-12 dark:border-white/10 dark:bg-[#0f0f12]/45 dark:bg-gradient-to-br dark:from-white/[0.08] dark:via-white/[0.04] dark:to-white/[0.02] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.07),0_40px_90px_-32px_rgba(0,0,0,0.85)] dark:ring-white/[0.06]">
+            {/* glass speculars: a diagonal sheen from the top-left and a
+                soft graphite glow pooling behind the sprite column */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 z-0 bg-gradient-to-br from-white/20 via-transparent to-transparent dark:from-white/[0.04]"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 z-0"
+              style={{
+                backgroundImage: isDark
+                  ? 'radial-gradient(560px 300px at 18% 0%, rgba(255,255,255,0.05), transparent 70%), radial-gradient(700px 380px at 100% 100%, rgba(0,0,0,0.35), transparent 70%)'
+                  : 'radial-gradient(560px 300px at 18% 0%, rgba(113,113,122,0.08), transparent 70%), radial-gradient(700px 380px at 100% 100%, rgba(9,9,11,0.05), transparent 70%)',
+              }}
+            />
             {/* sprite — top of the left column, centered within it */}
-            <Reveal className="order-1 flex justify-center px-6 pt-9 sm:px-8 lg:col-span-5 lg:pt-12">
-              <div className="aspect-square w-[clamp(13.5rem,21vw,17rem)]">
+            <Reveal className="relative z-10 order-1 flex justify-center px-6 pt-9 sm:px-8 lg:col-span-5 lg:pt-12">
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute top-1/2 left-1/2 h-64 w-64 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#71717a]/10 blur-3xl dark:bg-white/[0.05]"
+              />
+              <div className="relative aspect-square w-[clamp(13.5rem,21vw,17rem)]">
                 <CobaltSprite
                   background="#09090b"
                   spriteColor="#3f3f46"
@@ -101,14 +120,14 @@ export default function ContactSection() {
             {/* form — right side, divider on its left edge, level with sprite */}
             <Reveal
               delay={60}
-              className="order-2 flex flex-col border-t border-[#71717a]/15 px-5 py-7 sm:px-8 lg:col-span-7 lg:row-span-2 lg:border-t-0 lg:border-l lg:px-10 lg:py-10 dark:border-white/10"
+              className="relative z-10 order-2 flex flex-col border-t border-[#71717a]/15 px-5 py-7 sm:px-8 lg:col-span-7 lg:row-span-2 lg:border-t-0 lg:border-l lg:px-10 lg:py-10 dark:border-white/10"
             >
               <ContactForm onType={() => setBlinkPulse((n) => n + 1)} />
             </Reveal>
 
             {/* copy + bare links — under the sprite on desktop,
                 below the form on mobile */}
-            <Reveal delay={80} className="order-3 border-t border-[#71717a]/15 px-6 pt-7 pb-9 text-center sm:px-8 lg:col-span-5 lg:border-t-0 lg:pt-6 lg:pb-11 dark:border-white/10">
+            <Reveal delay={80} className="relative z-10 order-3 border-t border-[#71717a]/15 px-6 pt-7 pb-9 text-center sm:px-8 lg:col-span-5 lg:border-t-0 lg:pt-6 lg:pb-11 dark:border-white/10">
               <h3 className="font-[var(--font-display)] text-[clamp(28px,2.6vw,38px)] leading-[1.05] font-bold tracking-[-0.03em] text-[#3f3f46] dark:text-zinc-100">
                 Let&rsquo;s connect.
               </h3>

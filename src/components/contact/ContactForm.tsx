@@ -48,7 +48,7 @@ const chipStrong =
   'font-[var(--font-mono)] text-[9.5px] font-medium tracking-[0.16em] text-[#3f3f46] uppercase dark:text-zinc-300';
 
 const inputCls =
-  'mt-2 w-full touch-pan-y rounded-xl border border-[#71717a]/25 bg-white/55 px-3.5 py-2.5 text-sm text-[#3f3f46] placeholder:text-[#71717a]/55 outline-none backdrop-blur-md transition-[border-color,box-shadow,background-color] duration-200 focus:border-[#3f3f46] focus:bg-white focus:ring-2 focus:ring-[#3f3f46]/12 dark:border-[#71717a]/30 dark:bg-white/[0.035] dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-zinc-300 dark:focus:bg-white/[0.06] dark:focus:ring-zinc-200/15';
+  'mt-2 w-full touch-pan-y rounded-xl border border-[#71717a]/25 bg-white/50 px-3.5 py-2.5 text-sm text-[#3f3f46] shadow-[inset_0_1px_2px_rgba(9,9,11,0.05)] placeholder:text-[#71717a]/55 outline-none backdrop-blur-md transition-[border-color,box-shadow,background-color] duration-200 focus:border-[#3f3f46] focus:bg-white focus:ring-2 focus:ring-[#3f3f46]/12 dark:border-[#71717a]/30 dark:bg-white/[0.035] dark:text-zinc-100 dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.25)] dark:placeholder:text-zinc-500 dark:focus:border-zinc-300 dark:focus:bg-white/[0.06] dark:focus:ring-zinc-200/15';
 
 const errorCls = 'mt-2 flex items-start gap-1.5 text-[11px] leading-snug text-[#3f3f46] dark:text-zinc-300';
 

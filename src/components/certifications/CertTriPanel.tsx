@@ -186,8 +186,12 @@ export default function CertTriPanel({ items, onSelect }: CertTriPanelProps) {
     let lock = 0;
     const onWheel = (e: WheelEvent) => {
       if (gesture.current) return;
-      if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) || Math.abs(e.deltaX) < 10) return;
+      if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+      // Consume EVERY horizontal-dominant delta right away — trackpad
+      // swipes stream many tiny deltas, and any left unprevented lets
+      // Chrome accumulate them into a back/forward navigation.
       e.preventDefault();
+      if (Math.abs(e.deltaX) < 10) return;
       const now = performance.now();
       if (now - lock < Math.min(DUR, 520) * 0.85) return;
       lock = now;
@@ -275,7 +279,7 @@ export default function CertTriPanel({ items, onSelect }: CertTriPanelProps) {
         style={{
           height: narrow ? 'min(132vw, 620px)' : 'clamp(430px, 60vh, 720px)',
           touchAction: 'pan-y',
-          overscrollBehaviorX: 'contain',
+          overscrollBehaviorX: 'none',
         }}
         tabIndex={0}
         role="region"

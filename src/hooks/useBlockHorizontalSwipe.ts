@@ -1,13 +1,23 @@
 import { useEffect, type RefObject } from 'react';
 
 /**
- * Keep horizontal touch swipes inside a section.
+ * Keep horizontal gestures inside a section.
  *
  * Without this the browser reads a left/right swipe over the section as its
  * own swipe-to-go-back / swipe-to-go-forward gesture and leaves the page —
  * the user wanted that gesture to page the certificate strip or the contact
  * form instead. Vertical scrolling is untouched: only horizontal movement
  * past a few pixels is cancelled.
+ *
+ * Two input paths are blocked:
+ *  - touchmove (non-passive): horizontal-dominant movement is prevented.
+ *  - wheel (capture, non-passive): ANY horizontal-dominant deltaX is
+ *    prevented, however small. Trackpad swipes arrive as a stream of
+ *    tiny wheel deltas; if even the small ones go unprevented, Chrome
+ *    accumulates them and fires its history-navigation gesture before
+ *    any single large delta could be handled. preventDefault here does
+ *    not stop propagation, so inner pager wheel handlers still receive
+ *    the event and can page on a proper flick.
  */
 export default function useBlockHorizontalSwipe<T extends HTMLElement>(
   ref: RefObject<T | null>,
@@ -42,16 +52,22 @@ export default function useBlockHorizontalSwipe<T extends HTMLElement>(
       tracking = false;
     };
 
+    const onWheel = (e: WheelEvent) => {
+      if (e.deltaX !== 0 && Math.abs(e.deltaX) > Math.abs(e.deltaY)) e.preventDefault();
+    };
+
     el.addEventListener('touchstart', onStart, { passive: true });
     el.addEventListener('touchmove', onMove, { passive: false });
     el.addEventListener('touchend', onStop, { passive: true });
     el.addEventListener('touchcancel', onStop, { passive: true });
+    el.addEventListener('wheel', onWheel, { passive: false, capture: true });
 
     return () => {
       el.removeEventListener('touchstart', onStart);
       el.removeEventListener('touchmove', onMove);
       el.removeEventListener('touchend', onStop);
       el.removeEventListener('touchcancel', onStop);
+      el.removeEventListener('wheel', onWheel, { capture: true });
     };
   }, [ref]);
 }
