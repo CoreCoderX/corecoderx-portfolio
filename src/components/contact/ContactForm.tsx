@@ -189,7 +189,7 @@ export default function ContactForm({ onType }: ContactFormProps) {
   const pageFields = (ch: Channel) => {
     const err = errors[ch];
     return (
-      <div className="flex-1 space-y-4">
+      <div className="flex flex-1 flex-col gap-4">
         <div>
           <div className="flex items-center justify-between gap-3">
             <label htmlFor={IDS[ch].name} className="text-[13px] font-medium text-[#3f3f46] dark:text-zinc-200">
@@ -241,7 +241,7 @@ export default function ContactForm({ onType }: ContactFormProps) {
           </div>
         )}
 
-        <div>
+        <div className="flex flex-1 flex-col">
           <div className="flex items-center justify-between gap-3">
             <label htmlFor={IDS[ch].message} className="text-[13px] font-medium text-[#3f3f46] dark:text-zinc-200">
               Message <span className="text-[#3f3f46] dark:text-zinc-300">*</span>
@@ -257,7 +257,7 @@ export default function ContactForm({ onType }: ContactFormProps) {
             onChange={set(ch, 'message')}
             aria-invalid={err.message ? true : undefined}
             placeholder="A short introduction, an idea, or a project worth discussing…"
-            className={`${inputCls} resize-none ${
+            className={`${inputCls} min-h-[104px] flex-1 resize-none ${
               err.message
                 ? 'border-[#3f3f46]/50 focus:border-[#3f3f46] dark:border-zinc-300/50'
                 : ''
@@ -301,14 +301,13 @@ export default function ContactForm({ onType }: ContactFormProps) {
     </div>
   );
 
-  /* -------------------------------- card -------------------------------- */
+  /* ------------------------------ embedded ------------------------------ */
+  /* The form renders borderless inside the Contact panel (the panel owns */
+  /* the frame); it stretches to fill its cell so the CTA row and the     */
+  /* page dots sit at the panel's bottom edge, level with the copy.       */
 
   return (
-    <article className="relative rounded-[26px] border border-[#71717a]/25 bg-white/70 p-5 shadow-[0_24px_60px_-42px_rgba(24,24,27,0.45)] backdrop-blur-xl sm:p-7 dark:border-[#71717a]/30 dark:bg-[#0f0f12]/70 dark:shadow-[0_24px_70px_-36px_rgba(0,0,0,0.85)]">
-      <span
-        aria-hidden
-        className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-[#71717a]/30 to-transparent dark:via-white/10"
-      />
+    <article className="relative flex flex-1 flex-col">
       {/* mono header row */}
       <div className="relative z-10 flex items-center gap-3 font-[var(--font-mono)] text-[10.5px] font-medium tracking-[0.18em] text-[#71717a] uppercase dark:text-zinc-400">
         <span>01</span>
@@ -319,7 +318,7 @@ export default function ContactForm({ onType }: ContactFormProps) {
       </div>
 
       {status === 'sent' ? (
-        <div className="relative z-10 flex flex-col items-start py-10">
+        <div className="relative z-10 flex flex-1 flex-col items-start justify-center py-10">
           <span className="grid h-12 w-12 place-items-center rounded-full bg-[#3f3f46] text-white dark:bg-zinc-200 dark:text-[#09090b]">
             <Check className="h-5 w-5" />
           </span>
@@ -342,7 +341,7 @@ export default function ContactForm({ onType }: ContactFormProps) {
           </button>
         </div>
       ) : (
-        <div className="relative z-10 mt-6">
+        <div className="relative z-10 mt-6 flex flex-1 flex-col">
           <div
             ref={viewportRef}
             role="group"
@@ -362,11 +361,11 @@ export default function ContactForm({ onType }: ContactFormProps) {
             onPointerCancel={() => {
               gesture.current = null;
             }}
-            className="touch-pan-y select-none overflow-hidden outline-none focus-visible:ring-2 focus-visible:ring-[#71717a] focus-visible:ring-offset-4 focus-visible:ring-offset-white dark:focus-visible:ring-offset-[#09090b]"
+            className="touch-pan-y flex-1 select-none overflow-hidden outline-none focus-visible:ring-2 focus-visible:ring-[#71717a] focus-visible:ring-offset-4 focus-visible:ring-offset-white dark:focus-visible:ring-offset-[#09090b]"
           >
-            <div ref={trackRef} className="flex items-stretch">
+            <div ref={trackRef} className="flex h-full items-stretch">
               {PAGES.map((ch) => (
-                <div key={ch} className="flex w-full shrink-0 flex-col">
+                <div key={ch} className="flex h-full w-full shrink-0 flex-col">
                   <form onSubmit={onSubmit(ch)} noValidate className="flex min-h-[420px] flex-1 flex-col px-0.5 py-0.5">
                     {pageFields(ch)}
                     {cta(ch)}

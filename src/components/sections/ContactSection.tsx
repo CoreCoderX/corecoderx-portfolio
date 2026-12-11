@@ -13,11 +13,19 @@ import { GRAPHITE_COLORS, PROFILE, type SocialLink } from '../../data/profile';
 /* ------------------------------------------------------------------ */
 /* Contact — "Let's connect."                                          */
 /*                                                                     */
-/* Centered title alone (same as Certifications), then a two-column   */
-/* body: the CobaltSprite is centred in the left area (left edge to    */
-/* the form) with the copy and bare social links underneath it, while  */
-/* the form starts level with the top of the sprite. On mobile the     */
-/* order stacks as: sprite, form, then "Let's connect." below it.      */
+/* Centered title alone (same as Certifications), then ONE contained   */
+/* glass panel instead of loose columns floating on the page:          */
+/*                                                                     */
+/*   ┌──────────────────┬────────────────────────────┐                  */
+/*   │ CobaltSprite     │ 01 ── + ───── EMAIL FORM   │                  */
+/*   │ (centered)       │ Name …                     │                  */
+/*   │ Let's connect.   │ Email …        (divider)   │                  */
+/*   │ + icons + email  │ Message …                  │                  */
+/*   └──────────────────┴────────────────────────────┘                  */
+/*                                                                     */
+/* The panel gives the section a single focal shape, so the space      */
+/* around it reads as margin rather than emptiness. On mobile the      */
+/* panel stacks as: sprite, form, then "Let's connect." below it.      */
 /* ------------------------------------------------------------------ */
 
 const LINKS: { id: SocialLink['id']; label: string; href: string }[] = [
@@ -48,7 +56,7 @@ export default function ContactSection() {
             shardColor={GRAPHITE_COLORS.primary}
             accentColor={GRAPHITE_COLORS.secondary}
             backgroundColor="transparent"
-            placement="right"
+            placement="full"
             lightMode={!isDark}
             material="glass"
             markers="plus"
@@ -64,64 +72,80 @@ export default function ContactSection() {
 
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-[1] bg-gradient-to-l from-white/45 via-white/10 to-transparent dark:from-[#09090b]/45 dark:via-[#09090b]/10 dark:to-transparent"
+        className="pointer-events-none absolute inset-0 z-[1] bg-gradient-to-b from-white/45 via-white/10 to-white/45 dark:from-[#09090b]/45 dark:via-[#09090b]/10 dark:to-[#09090b]/45"
       />
 
-      <div className="relative z-10 mx-auto w-full max-w-[1440px] px-5 py-[12vh] sm:px-8 sm:py-[13vh] md:px-10 lg:px-12 lg:py-[14vh] xl:px-16 2xl:px-24">
-        {/* header — centered, matching the Certifications title */}
+      <div className="relative z-10 mx-auto w-full max-w-[1440px] px-5 py-[10vh] sm:px-8 lg:px-12 lg:py-[11vh] xl:px-16 2xl:px-24">
+        {/* header — centered title alone, matching Certifications */}
         <header className="mx-auto w-full max-w-[1760px] text-center">
           <SectionHeading title="Contact" centered />
         </header>
 
-        {/* Desktop: sprite centred in the left area (left edge -> form),
-            form top-aligned with it, copy + icons under the sprite.
-            Mobile: sprite, then the form, then "Let's connect." below it. */}
-        <div className="mt-10 grid gap-10 lg:mt-14 lg:grid-cols-12 lg:items-start lg:gap-x-12 lg:gap-y-8 xl:gap-x-16">
-          <Reveal className="order-1 flex justify-center lg:col-span-7">
-            <div className="aspect-square w-[clamp(15rem,26vw,23rem)]">
-              <CobaltSprite
-                background="#09090b"
-                spriteColor="#3f3f46"
-                follow={reduced ? 'off' : 'page'}
-                blink={reduced ? 0 : 10}
-                blinkPulse={blinkPulse}
-                float={reduced ? 0 : 15}
-              />
-            </div>
-          </Reveal>
+        {/* the panel: sprite/copy column on the left, form on the right */}
+        <Reveal className="mt-10 lg:mt-12">
+          <div className="mx-auto grid w-full max-w-[1240px] overflow-hidden rounded-[28px] border border-[#71717a]/20 bg-white/70 shadow-[0_32px_80px_-32px_rgba(9,9,11,0.18)] backdrop-blur-xl lg:grid-cols-12 dark:border-white/10 dark:bg-[#0f0f12]/60 dark:shadow-[0_32px_90px_-32px_rgba(0,0,0,0.8)]">
+            {/* sprite — top of the left column, centered within it */}
+            <Reveal className="order-1 flex justify-center px-6 pt-9 sm:px-8 lg:col-span-5 lg:pt-12">
+              <div className="aspect-square w-[clamp(13.5rem,21vw,17rem)]">
+                <CobaltSprite
+                  background="#09090b"
+                  spriteColor="#3f3f46"
+                  follow={reduced ? 'off' : 'page'}
+                  blink={reduced ? 0 : 10}
+                  blinkPulse={blinkPulse}
+                  float={reduced ? 0 : 15}
+                />
+              </div>
+            </Reveal>
 
-          <Reveal delay={60} className="order-2 w-full lg:col-span-5 lg:row-span-2">
-            <ContactForm onType={() => setBlinkPulse((n) => n + 1)} />
-          </Reveal>
+            {/* form — right side, divider on its left edge, level with sprite */}
+            <Reveal
+              delay={60}
+              className="order-2 flex flex-col border-t border-[#71717a]/15 px-5 py-7 sm:px-8 lg:col-span-7 lg:row-span-2 lg:border-t-0 lg:border-l lg:px-10 lg:py-10 dark:border-white/10"
+            >
+              <ContactForm onType={() => setBlinkPulse((n) => n + 1)} />
+            </Reveal>
 
-          <Reveal delay={80} className="order-3 mx-auto w-full max-w-xl text-center lg:col-span-7 lg:mx-0 lg:text-left">
-            <div>
-              <h3 className="font-[var(--font-display)] text-[clamp(30px,3.4vw,46px)] leading-[1.05] font-bold tracking-[-0.03em] text-[#3f3f46] dark:text-zinc-100">
+            {/* copy + bare links — under the sprite on desktop,
+                below the form on mobile */}
+            <Reveal delay={80} className="order-3 border-t border-[#71717a]/15 px-6 pt-7 pb-9 text-center sm:px-8 lg:col-span-5 lg:border-t-0 lg:pt-6 lg:pb-11 dark:border-white/10">
+              <h3 className="font-[var(--font-display)] text-[clamp(28px,2.6vw,38px)] leading-[1.05] font-bold tracking-[-0.03em] text-[#3f3f46] dark:text-zinc-100">
                 Let&rsquo;s connect.
               </h3>
-              <p className="mt-4 text-sm leading-relaxed text-[#71717a] sm:text-base dark:text-zinc-400">
+              <p className="mx-auto mt-3.5 max-w-[36ch] text-sm leading-relaxed text-[#71717a] sm:text-[15px] dark:text-zinc-400">
                 A short introduction or a project worth discussing? I&rsquo;m listening.
               </p>
-              <ul className="mt-6 flex flex-wrap items-center justify-center gap-1 lg:justify-start">
-                  {LINKS.map((l) => (
-                    <li key={l.id}>
-                      <a
-                        href={l.href}
-                        {...(l.href.startsWith('mailto:')
-                          ? {}
-                          : { target: '_blank', rel: 'noopener noreferrer' })}
-                        aria-label={l.label}
-                        title={l.label}
-                        className="inline-flex h-9 w-9 items-center justify-center rounded-full text-[#3f3f46] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#3f3f46]/10 hover:text-black focus:outline-none focus-visible:ring-2 focus-visible:ring-[#71717a] dark:text-zinc-300 dark:hover:bg-[#71717a]/20 dark:hover:text-white sm:h-10 sm:w-10"
-                      >
-                        <SocialIcon id={l.id} />
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-            </div>
-          </Reveal>
-        </div>
+              <ul className="mt-6 flex flex-wrap items-center justify-center gap-1">
+                {LINKS.map((l) => (
+                  <li key={l.id}>
+                    <a
+                      href={l.href}
+                      {...(l.href.startsWith('mailto:')
+                        ? {}
+                        : { target: '_blank', rel: 'noopener noreferrer' })}
+                      aria-label={l.label}
+                      title={l.label}
+                      className="inline-flex h-9 w-9 items-center justify-center rounded-full text-[#3f3f46] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#3f3f46]/10 hover:text-black focus:outline-none focus-visible:ring-2 focus-visible:ring-[#71717a] dark:text-zinc-300 dark:hover:bg-[#71717a]/20 dark:hover:text-white sm:h-10 sm:w-10"
+                    >
+                      <SocialIcon id={l.id} />
+                    </a>
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-6 border-t border-[#71717a]/15 pt-5 dark:border-white/10">
+                <a
+                  href={`mailto:${PROFILE.email}`}
+                  className="font-[var(--font-mono)] text-[11px] tracking-[0.08em] break-all text-[#71717a] transition-colors duration-200 hover:text-[#3f3f46] dark:text-zinc-500 dark:hover:text-zinc-200"
+                >
+                  {PROFILE.email}
+                </a>
+                <p className="mt-2 font-[var(--font-mono)] text-[10px] tracking-[0.18em] text-[#71717a]/80 uppercase dark:text-zinc-500">
+                  {PROFILE.location}
+                </p>
+              </div>
+            </Reveal>
+          </div>
+        </Reveal>
       </div>
     </section>
   );
