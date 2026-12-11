@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTheme } from '../../context/ThemeContext';
 
 /* Tri-panel certificate strip — the three-card look from the reference
@@ -68,6 +68,7 @@ export default function CertTriPanel({ items, onSelect }: CertTriPanelProps) {
   const [narrow, setNarrow] = useState(false);
   const [instant, setInstant] = useState(true);
   const [dragging, setDragging] = useState(false);
+  const trackRef = useRef<HTMLDivElement | null>(null);
   const [dragX, setDragX] = useState(0);
   const [reduce] = useState(
     () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -239,6 +240,10 @@ export default function CertTriPanel({ items, onSelect }: CertTriPanelProps) {
     moved: number;
   }) => {
     gesture.current = null;
+    // Hand the inline transform back to React, which renders the resting one
+    // (and whatever new offset a step below needs) on the next commit.
+    const track = trackRef.current;
+    if (track) track.style.transition = '';
     setDragging(false);
     setDragX(0);
     // furthest horizontal position reached (release can still be further)
@@ -258,6 +263,36 @@ export default function CertTriPanel({ items, onSelect }: CertTriPanelProps) {
     }
   };
 
+  // Write the drag offset onto the track without going through React, so a
+  // pointermove never waits for a render. `base` is the resting offset of
+  // the render the gesture started in (a drag never changes `cur`). The
+  // transform React renders while dragging is that resting one (dragX stays
+  // 0); the transition must be "none" there too, otherwise every render
+  // re-eases the transform back from the inline value.
+  const paintDrag = (dx: number, base: number) => {
+    const track = trackRef.current;
+    if (!track) return;
+    track.style.transition = 'none';
+    track.style.transform = `translate3d(${base + dx}px, 0, 0)`;
+  };
+  // While the pointer is down the finger leads: cancel any settle in flight.
+  // useLayoutEffect runs before the first paint of the dragging render, so
+  // the strip does not flash back to the resting position first.
+  useLayoutEffect(() => {
+    if (!dragging) return;
+    const track = trackRef.current;
+    if (!track) return;
+    const m = new DOMMatrixReadOnly(getComputedStyle(track).transform).m41;
+    const resting = width / 2 - ((S + cur * (C + G) + C / 2) / 100) * width;
+    // a computed style is always finite; the guard keeps a degenerate
+    // "none" from parking the strip at 0
+    const x = Math.abs(m) > 1 || m === resting ? m : resting;
+    track.style.transition = 'none';
+    track.style.transform = `translate3d(${x}px, 0, 0)`;
+    // runs when the gesture starts; cur/width are read once, on purpose
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dragging]);
+
   const onDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
     const g = {
@@ -271,6 +306,7 @@ export default function CertTriPanel({ items, onSelect }: CertTriPanelProps) {
       startedAt: performance.now(),
     };
     gesture.current = g;
+    const base = offset;
     // cut any in-flight settle so the strip answers the finger immediately
     setDragging(true);
 
@@ -302,7 +338,12 @@ export default function CertTriPanel({ items, onSelect }: CertTriPanelProps) {
       // blip made fast swipes randomly fail. Dominance is judged once
       // at release; true scroll takeovers arrive as pointercancel.
       track(ev);
-      setDragX(g.dx);
+      // Follow the finger by writing the transform straight onto the track.
+      // setDragX() re-rendered the whole strip — twelve cards, each with its
+      // own inline styles, clip-paths and shadows — on every pointermove,
+      // competing with the very next frame: that was the drag feeling
+      // laggy and shaky while the arrow buttons glided smoothly.
+      paintDrag(g.dx, base);
     }
 
     function onUp(ev: PointerEvent) {
