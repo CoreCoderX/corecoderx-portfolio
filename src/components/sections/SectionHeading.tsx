@@ -7,20 +7,30 @@ interface SectionHeadingProps {
   title: string;
   /** Mono index printed above the title, e.g. "01 — PROFILE". */
   index?: string;
+  /** Center at every breakpoint (default: centred on mobile, left from lg). */
+  centered?: boolean;
   className?: string;
 }
 
 /**
  * Shared section title. Same TechText recipe as the Hero wordmark and
- * "The Journey" — centred on mobile, left-aligned from `lg` up.
+ * "The Journey" — centred on mobile, left-aligned from `lg` up (unless
+ * `centered` is set).
  */
-export default function SectionHeading({ title, index, className = '' }: SectionHeadingProps) {
+export default function SectionHeading({
+  title,
+  index,
+  centered = false,
+  className = '',
+}: SectionHeadingProps) {
   const { isDark } = useTheme();
   const isDesktop = useIsDesktop(1024);
 
   return (
     <div
-      className={`flex w-full flex-col items-center text-center lg:items-start lg:text-left ${className}`}
+      className={`flex w-full flex-col items-center text-center ${
+        centered ? '' : 'lg:items-start lg:text-left'
+      } ${className}`}
     >
       {index && (
         <p className="mb-4 font-[var(--font-mono)] text-[11px] font-medium tracking-[0.24em] text-[#71717a] uppercase dark:text-zinc-500">
@@ -37,7 +47,7 @@ export default function SectionHeading({ title, index, className = '' }: Section
           fontWeight={700}
           fontSize={isDesktop ? 76 : 48}
           letterSpacing={-0.04}
-          align={isDesktop ? 'left' : 'center'}
+          align={isDesktop && !centered ? 'left' : 'center'}
           color={isDark ? '#f4f4f5' : GRAPHITE_COLORS.primary}
           accentColor={GRAPHITE_COLORS.secondary}
           reveal="letter"

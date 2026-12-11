@@ -125,7 +125,7 @@ export default function ExpertiseStage({
           </div>
 
           <div
-            className="absolute inset-x-0 top-[9%] z-10 flex justify-center px-5 text-center sm:top-[9%] sm:px-8"
+            className="absolute inset-x-0 top-[9%] bottom-[24%] z-10 flex items-center justify-center px-5 text-center sm:px-8 lg:bottom-[38%]"
             style={{
               opacity: reveal,
               transform: `translateY(${(1 - reveal) * 18}px)`,

@@ -170,7 +170,9 @@ export default function JourneyTimeline() {
     };
 
     const onDown = (e: PointerEvent) => {
-      if ((e.target as HTMLElement | null)?.closest('a,button')) return;
+      // Interactive overlays (wheel segments, TechText glyphs) handle their own
+      // pointer input; capturing here would swallow their clicks.
+      if ((e.target as HTMLElement | null)?.closest('a,button,#expertise-stage')) return;
       stopMomentum();
       const track = trackRef.current;
       const total = track ? track.getBoundingClientRect().height - window.innerHeight : 0;
