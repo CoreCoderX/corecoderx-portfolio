@@ -48,7 +48,7 @@ const chipStrong =
   'font-[var(--font-mono)] text-[9.5px] font-medium tracking-[0.16em] text-[#3f3f46] uppercase dark:text-zinc-300';
 
 const inputCls =
-  'mt-2 w-full rounded-xl border border-[#71717a]/25 bg-white/70 px-3.5 py-2.5 text-sm text-[#3f3f46] placeholder:text-[#71717a]/55 outline-none transition-[border-color,box-shadow,background-color] duration-200 focus:border-[#3f3f46] focus:bg-white focus:ring-2 focus:ring-[#3f3f46]/12 dark:border-[#71717a]/30 dark:bg-white/[0.035] dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-zinc-300 dark:focus:bg-white/[0.06] dark:focus:ring-zinc-200/15';
+  'mt-2 w-full touch-pan-y rounded-xl border border-[#71717a]/25 bg-white/55 px-3.5 py-2.5 text-sm text-[#3f3f46] placeholder:text-[#71717a]/55 outline-none backdrop-blur-md transition-[border-color,box-shadow,background-color] duration-200 focus:border-[#3f3f46] focus:bg-white focus:ring-2 focus:ring-[#3f3f46]/12 dark:border-[#71717a]/30 dark:bg-white/[0.035] dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-zinc-300 dark:focus:bg-white/[0.06] dark:focus:ring-zinc-200/15';
 
 const errorCls = 'mt-2 flex items-start gap-1.5 text-[11px] leading-snug text-[#3f3f46] dark:text-zinc-300';
 
@@ -160,29 +160,61 @@ export default function ContactForm({ onType }: ContactFormProps) {
     setStatus('sent');
   };
 
-  /* ---- one swipe left or right = one page --------------------------- */
-  const onPointerDown = (e: RPointerEvent<HTMLDivElement>) => {
+  /* ---- one swipe left or right = one page ---------------------------
+     The gesture starts on the whole form card, not just the pager
+     viewport, and the release is tracked on window so a swipe that
+     ends outside the card still counts. Touch/pen swipes may start on
+     a field (a tap there still just focuses it — nothing is prevented);
+     mouse drags on fields/buttons keep their native meaning (text
+     selection, click), so only mouse drags on empty areas page. */
+  const cleanupRef = useRef<(() => void) | null>(null);
+
+  const onPointerDown = (e: RPointerEvent<HTMLElement>) => {
     if (e.button !== 0 || status === 'sending') return;
-    // never steal a press from the fields themselves
     const el = e.target as HTMLElement;
-    if (el.closest('input, textarea, button, a, select, label')) return;
-    gesture.current = { x: e.clientX, y: e.clientY };
+    if (el.closest('button, a, select')) return;
+    if (e.pointerType === 'mouse' && el.closest('input, textarea, label')) return;
+
+    const g = { x: e.clientX, y: e.clientY };
+    gesture.current = g;
+
+    function detach() {
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onCancel);
+      window.removeEventListener('blur', onCancel);
+      if (cleanupRef.current === detach) cleanupRef.current = null;
+    }
+    function onCancel() {
+      detach();
+      if (gesture.current === g) gesture.current = null;
+    }
+    function onUp(ev: PointerEvent) {
+      detach();
+      if (gesture.current !== g) return;
+      gesture.current = null;
+      const dx = ev.clientX - g.x;
+      const dy = ev.clientY - g.y;
+      if (Math.abs(dx) > SWIPE_THRESHOLD && Math.abs(dx) > Math.abs(dy) * 1.15) {
+        swipeGuard.current = true;
+        window.setTimeout(() => {
+          swipeGuard.current = false;
+        }, 80);
+        stepRef.current(dx < 0 ? 1 : -1);
+      }
+    }
+
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onCancel);
+    window.addEventListener('blur', onCancel);
+    cleanupRef.current = detach;
   };
 
-  const onPointerUp = (e: RPointerEvent<HTMLDivElement>) => {
-    const g = gesture.current;
-    gesture.current = null;
-    if (!g) return;
-    const dx = e.clientX - g.x;
-    const dy = e.clientY - g.y;
-    if (Math.abs(dx) > SWIPE_THRESHOLD && Math.abs(dx) > Math.abs(dy) * 1.15) {
-      swipeGuard.current = true;
-      window.setTimeout(() => {
-        swipeGuard.current = false;
-      }, 80);
-      stepRef.current(dx < 0 ? 1 : -1);
-    }
-  };
+  useEffect(
+    () => () => {
+      cleanupRef.current?.();
+    },
+    [],
+  );
 
   /* ------------------------------- fields ------------------------------- */
 
@@ -307,7 +339,7 @@ export default function ContactForm({ onType }: ContactFormProps) {
   /* page dots sit at the panel's bottom edge, level with the copy.       */
 
   return (
-    <article className="relative flex flex-1 flex-col">
+    <article className="touch-pan-y relative flex flex-1 flex-col" onPointerDown={onPointerDown}>
       {/* mono header row */}
       <div className="relative z-10 flex items-center gap-3 font-[var(--font-mono)] text-[10.5px] font-medium tracking-[0.18em] text-[#71717a] uppercase dark:text-zinc-400">
         <span>01</span>
@@ -355,11 +387,6 @@ export default function ContactForm({ onType }: ContactFormProps) {
                 e.preventDefault();
                 stepRef.current(1);
               }
-            }}
-            onPointerDown={onPointerDown}
-            onPointerUp={onPointerUp}
-            onPointerCancel={() => {
-              gesture.current = null;
             }}
             className="touch-pan-y flex-1 select-none overflow-hidden outline-none focus-visible:ring-2 focus-visible:ring-[#71717a] focus-visible:ring-offset-4 focus-visible:ring-offset-white dark:focus-visible:ring-offset-[#09090b]"
           >

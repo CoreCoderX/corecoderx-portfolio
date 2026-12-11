@@ -72,7 +72,7 @@ export default function ContactSection() {
 
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-[1] bg-gradient-to-b from-white/45 via-white/10 to-white/45 dark:from-[#09090b]/45 dark:via-[#09090b]/10 dark:to-[#09090b]/45"
+        className="pointer-events-none absolute inset-0 z-[1] bg-gradient-to-b from-white/30 via-white/5 to-white/30 dark:from-[#09090b]/30 dark:via-[#09090b]/5 dark:to-[#09090b]/30"
       />
 
       <div className="relative z-10 mx-auto w-full max-w-[1440px] px-5 py-[10vh] sm:px-8 lg:px-12 lg:py-[11vh] xl:px-16 2xl:px-24">
@@ -83,7 +83,7 @@ export default function ContactSection() {
 
         {/* the panel: sprite/copy column on the left, form on the right */}
         <Reveal className="mt-10 lg:mt-12">
-          <div className="mx-auto grid w-full max-w-[1240px] overflow-hidden rounded-[28px] border border-[#71717a]/20 bg-white/70 shadow-[0_32px_80px_-32px_rgba(9,9,11,0.18)] backdrop-blur-xl lg:grid-cols-12 dark:border-white/10 dark:bg-[#0f0f12]/60 dark:shadow-[0_32px_90px_-32px_rgba(0,0,0,0.8)]">
+          <div className="mx-auto grid w-full max-w-[1240px] overflow-hidden rounded-[28px] border border-[#71717a]/25 bg-white/45 shadow-[inset_0_1px_0_rgba(255,255,255,0.65),0_32px_80px_-32px_rgba(9,9,11,0.22)] backdrop-blur-xl backdrop-saturate-150 lg:grid-cols-12 dark:border-white/10 dark:bg-[#0f0f12]/45 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_32px_90px_-32px_rgba(0,0,0,0.8)]">
             {/* sprite — top of the left column, centered within it */}
             <Reveal className="order-1 flex justify-center px-6 pt-9 sm:px-8 lg:col-span-5 lg:pt-12">
               <div className="aspect-square w-[clamp(13.5rem,21vw,17rem)]">
@@ -132,7 +132,7 @@ export default function ContactSection() {
                   </li>
                 ))}
               </ul>
-              <div className="mt-6 border-t border-[#71717a]/15 pt-5 dark:border-white/10">
+              <div className="mt-5">
                 <a
                   href={`mailto:${PROFILE.email}`}
                   className="font-[var(--font-mono)] text-[11px] tracking-[0.08em] break-all text-[#71717a] transition-colors duration-200 hover:text-[#3f3f46] dark:text-zinc-500 dark:hover:text-zinc-200"
