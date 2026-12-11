@@ -176,26 +176,48 @@ export default function CertTriPanel({ items, onSelect }: CertTriPanelProps) {
     }
   };
 
-  const step = (d: number) => goTo(curRef.current + d);
+  // One gesture = one step. A short lock on step() itself absorbs any
+  // duplicate fire (release click, synthetic re-dispatch) right after a
+  // swipe, while still allowing a deliberate second swipe ~300ms later.
+  const lastStepAt = useRef(0);
+  const step = (d: number) => {
+    const now = performance.now();
+    if (now - lastStepAt.current < 300) return;
+    lastStepAt.current = now;
+    goTo(curRef.current + d);
+  };
   stepRef.current = step;
 
-  /* ---- horizontal wheel / trackpad flick ----------------------------- */
+  /* ---- horizontal wheel / trackpad flick -----------------------------
+     A trackpad flick is a *stream* of wheel events that keeps flowing
+     from inertia after the fingers stop. The old time-lock expired
+     mid-stream (~440ms), so the tail of one flick fired a second and
+     third step. Instead: one step per stream. A stream starts after a
+     200ms quiet gap, accumulates deltaX, steps once when the total
+     crosses the swipe threshold, and ignores the rest of the stream
+     (still consuming the events) until a new quiet gap opens. */
   useEffect(() => {
     const el = viewportRef.current;
     if (!el) return;
-    let lock = 0;
+    const stream = { last: 0, acc: 0, stepped: false };
     const onWheel = (e: WheelEvent) => {
       if (gesture.current) return;
       if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
-      // Consume EVERY horizontal-dominant delta right away — trackpad
-      // swipes stream many tiny deltas, and any left unprevented lets
-      // Chrome accumulate them into a back/forward navigation.
+      // Consume EVERY horizontal-dominant delta right away — any left
+      // unprevented lets Chrome accumulate them into a back/forward
+      // navigation gesture.
       e.preventDefault();
-      if (Math.abs(e.deltaX) < 10) return;
       const now = performance.now();
-      if (now - lock < Math.min(DUR, 520) * 0.85) return;
-      lock = now;
-      stepRef.current(e.deltaX > 0 ? 1 : -1);
+      if (now - stream.last > 200) {
+        stream.acc = 0;
+        stream.stepped = false;
+      }
+      stream.last = now;
+      stream.acc += e.deltaX;
+      if (!stream.stepped && Math.abs(stream.acc) >= SWIPE_THRESHOLD) {
+        stream.stepped = true;
+        stepRef.current(stream.acc > 0 ? 1 : -1);
+      }
     };
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => el.removeEventListener('wheel', onWheel);
@@ -210,10 +232,12 @@ export default function CertTriPanel({ items, onSelect }: CertTriPanelProps) {
     setDragging(false);
     setDragX(0);
     if (g.moved > MOVE_SUPPRESS) {
+      // suppress the release click (and any delayed synthetic click) so
+      // a swipe that ends over a side card cannot also page via onClick
       swiped.current = true;
       window.setTimeout(() => {
         swiped.current = false;
-      }, 140);
+      }, 350);
     }
     if (Math.abs(g.dx) > SWIPE_THRESHOLD && Math.abs(g.dx) > Math.abs(g.dy) * 1.15) {
       stepRef.current(g.dx < 0 ? 1 : -1);
