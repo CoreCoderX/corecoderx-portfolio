@@ -12,7 +12,7 @@ interface ProjectCardProps {
  */
 export default function ProjectCard({ project }: ProjectCardProps) {
   return (
-    <article className="relative flex min-h-[clamp(360px,52vh,520px)] w-full flex-col overflow-hidden rounded-2xl border border-[#71717a]/25 bg-white/96 p-6 shadow-sm backdrop-blur-md sm:p-8 lg:p-10 dark:border-[#71717a]/30 dark:bg-[#09090b]/96">
+    <article className="relative flex min-h-[clamp(460px,62vh,660px)] w-full flex-col overflow-hidden rounded-2xl border border-[#71717a]/25 bg-white/96 p-6 shadow-sm backdrop-blur-md sm:p-8 lg:p-10 dark:border-[#71717a]/30 dark:bg-[#09090b]/96">
       {/* ghost index watermark */}
       <span
         aria-hidden="true"
@@ -66,11 +66,11 @@ export default function ProjectCard({ project }: ProjectCardProps) {
       </div>
 
       {/* title */}
-      <h3 className="relative z-10 mt-5 font-[var(--font-display)] text-2xl leading-[1.08] font-bold tracking-tight text-[#3f3f46] sm:text-3xl lg:text-[34px] dark:text-zinc-100">
+      <h3 className="relative z-10 mt-5 font-[var(--font-display)] text-2xl leading-[1.08] font-bold tracking-tight text-[#3f3f46] sm:text-3xl lg:text-[38px] dark:text-zinc-100">
         {project.title}
       </h3>
 
-      <p className="relative z-10 mt-4 max-w-[64ch] text-[13.5px] leading-relaxed text-[#71717a] sm:text-[15px] dark:text-zinc-400">
+      <p className="relative z-10 mt-4 max-w-[70ch] text-[13.5px] leading-relaxed text-[#71717a] sm:text-[15px] dark:text-zinc-400">
         {project.body}
       </p>
 

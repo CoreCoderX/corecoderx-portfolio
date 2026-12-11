@@ -29,6 +29,26 @@ export default function Hero() {
   const [bgFailed, setBgFailed] = useState(false);
   const reducedMotion = usePrefersReducedMotion();
   const [entered, setEntered] = useState(false);
+  const [viewportHeight, setViewportHeight] = useState(() =>
+    typeof window !== 'undefined' ? window.innerHeight : 900
+  );
+
+  useEffect(() => {
+    const onResize = () => setViewportHeight(window.innerHeight);
+    onResize();
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  // Browser zoom changes how many CSS pixels the window holds. The badge's
+  // `size` is a fraction of the stage, so left alone it would keep the same
+  // physical size while the rest of the page zooms. Scale the fraction by
+  // the inverse of the viewport height so the card has a roughly constant
+  // CSS size — i.e. it zooms proportionally with everything else.
+  const desktopBadgeSize = Math.min(
+    0.9,
+    0.64 * (900 / Math.max(360, viewportHeight)),
+  );
 
   useEffect(() => {
     if (reducedMotion) return;
@@ -99,7 +119,7 @@ export default function Hero() {
             metal="graphite"
             cornerRadius={0.25}
             anchor="right"
-            size={0.64}
+            size={desktopBadgeSize}
             strapLength={0.28}
             strapWidth={0.85}
             gravity={1}
@@ -118,7 +138,7 @@ export default function Hero() {
           {/* Status Indicator */}
           <div
             {...enter(
-              'pointer-events-auto mb-5 inline-flex items-center gap-2.5 rounded-full border border-[#71717a]/30 bg-white/75 px-3.5 py-1.5 text-[11px] font-medium tracking-[0.14em] uppercase text-[#3f3f46] backdrop-blur-md dark:border-[#71717a]/35 dark:bg-[#09090b]/70 dark:text-zinc-300',
+              'pointer-events-auto mb-4 inline-flex items-center gap-2.5 rounded-full border border-[#71717a]/30 bg-white/75 px-3.5 py-1.5 text-[11px] font-medium tracking-[0.14em] uppercase text-[#3f3f46] backdrop-blur-md dark:border-[#71717a]/35 dark:bg-[#09090b]/70 dark:text-zinc-300',
             )}
           >
             <span className="relative flex h-2 w-2">
@@ -126,10 +146,6 @@ export default function Hero() {
               <span className="relative inline-flex h-2 w-2 rounded-full bg-[#3f3f46] dark:bg-zinc-200" />
             </span>
             <span>{PROFILE.badgeStatus}</span>
-            <span className="text-[#71717a]">·</span>
-            <span className="font-[var(--font-mono)] text-[#71717a] dark:text-zinc-400">
-              B.E. CSE &apos;27
-            </span>
           </div>
 
           {/* Subtle Kicker */}

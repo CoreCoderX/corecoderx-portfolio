@@ -12,22 +12,20 @@ import usePrefersReducedMotion from '../../hooks/usePrefersReducedMotion';
 /* ------------------------------------------------------------------ */
 /* Scroll choreography (progress within the track, 0..1)               */
 /*                                                                     */
-/*   approach         title + first card rise in together as the       */
-/*                    stage slides into view (the queue of next cards   */
-/*                    waits peeking below)                              */
-/*   [0.01, 0.09]     title flies all the way up and out while the     */
-/*                    stack stays                                       */
+/*   approach         the first card rises in as the stage slides      */
+/*                    into view (the queue of next cards waits below)   */
 /*   0.11 + 0.23·(i-1) card i (i≥1) scrubs up onto the stack —         */
 /*                    smoothstep over its window, adjacent windows so   */
 /*                    each next card rises as the previous settles      */
 /*   [0.80, 1]        finished stack holds, then scrolls away          */
 /*                                                                     */
+/* The "Projects" heading is pinned above the stack for the whole      */
+/* stage — it never fades or flies out.                                */
+/*                                                                     */
 /* Entrances are continuous scroll-scrubbed transforms (reactbits      */
 /* scroll-stack model) with light exponential smoothing — the next     */
 /* card is always visible just below the stack before it lands.        */
 /* ------------------------------------------------------------------ */
-const TITLE_OUT_START = 0.01;
-const TITLE_OUT_END = 0.16;
 const CARD_START = 0.11;
 const CARD_WINDOW = 0.27;
 
@@ -50,7 +48,6 @@ export default function ProjectsSection() {
   const reducedMotion = usePrefersReducedMotion();
 
   const trackRef = useRef<HTMLDivElement | null>(null);
-  const titleRef = useRef<HTMLDivElement | null>(null);
   const cardRefs = useRef<(HTMLDivElement | null)[]>([]);
   const dimRefs = useRef<(HTMLDivElement | null)[]>([]);
   const progressRef = useRef(0);
@@ -121,27 +118,13 @@ export default function ProjectsSection() {
       pointer.sx += (wantX - pointer.sx) * Math.min(1, dt * 3.2);
       pointer.sy += (wantY - pointer.sy) * Math.min(1, dt * 3.2);
 
-      // Title + first card ride in together as the stage approaches the
-      // viewport; the title then flies all the way up and out while the
-      // stack stays put.
+      // The first card rides in as the stage approaches the viewport; the
+      // "Projects" heading above the stack stays put for the whole stage.
       const trackRect = track.getBoundingClientRect();
       const tin = Math.min(
         1,
         Math.max(0, (window.innerHeight - trackRect.top) / (window.innerHeight * 0.7)),
       );
-      const tout = Math.min(
-        1,
-        Math.max(0, (p - TITLE_OUT_START) / (TITLE_OUT_END - TITLE_OUT_START)),
-      );
-      // smoothstep, like the expertise title: the exit is a slow, visible
-      // fade with a gentle upward drift — not a fly-out
-      const t = tout * tout * (3 - 2 * tout);
-      const title = titleRef.current;
-      if (title) {
-        const ty = (1 - tin) * 18 - t * 16;
-        title.style.transform = `translate3d(${(pointer.sx * -10).toFixed(2)}px, ${(ty * vh).toFixed(2)}px, 0)`;
-        title.style.opacity = String(Math.max(0, Math.min(1, tin * (1 - t))));
-      }
 
       // Card geometry: each waiting card parks just below the tallest
       // card's bottom edge — the next card is always visible before it
@@ -302,12 +285,8 @@ export default function ProjectsSection() {
             className="pointer-events-none absolute inset-0 z-[1] bg-gradient-to-b from-white/45 via-transparent to-white/45 dark:from-[#09090b]/45 dark:via-transparent dark:to-[#09090b]/45"
           />
 
-          {/* Title — centered, rides in with the first card, then fades up and out */}
-          <div
-            ref={titleRef}
-            className="pointer-events-none absolute inset-x-0 top-[8%] z-20 px-5 will-change-transform sm:px-8 md:px-10 lg:px-12 xl:px-16 2xl:px-24"
-            style={{ opacity: 0, transition: 'transform 120ms linear, opacity 160ms linear' }}
-          >
+          {/* Title — centered above the stack, visible for the whole stage */}
+          <div className="pointer-events-none absolute inset-x-0 top-[12%] z-20 px-5 sm:top-[10%] sm:px-8 md:px-10 lg:top-[5%] lg:px-12 xl:px-16 2xl:px-24">
             <div className="pointer-events-auto">
               <SectionHeading title="Projects" centered />
             </div>
@@ -318,13 +297,13 @@ export default function ProjectsSection() {
             {PROJECTS.map((project, i) => (
               <div
                 key={project.id}
-                className="absolute inset-x-5 top-[23%] flex justify-center sm:inset-x-8 sm:top-[24%] md:inset-x-10 lg:inset-x-12 lg:top-[27%] xl:inset-x-16 2xl:inset-x-24"
+                className="absolute inset-x-5 top-[31%] flex justify-center sm:inset-x-8 sm:top-[32%] md:inset-x-10 lg:inset-x-12 lg:top-[33%] xl:inset-x-16 2xl:inset-x-24"
               >
                 <div
                   ref={(el) => {
                     cardRefs.current[i] = el;
                   }}
-                  className="relative w-full max-w-5xl will-change-transform"
+                  className="relative w-full max-w-[86rem] will-change-transform"
                   style={{
                     zIndex: 10 + i,
                     opacity: 0,

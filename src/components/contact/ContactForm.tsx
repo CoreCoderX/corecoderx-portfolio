@@ -8,11 +8,11 @@ import {
 import { ArrowRight, Check } from 'lucide-react';
 
 /* ------------------------------------------------------------------ */
-/* Contact form — glass card with a swipeable Email / Telegram pager.  */
+/* Contact form — graphite glass card with an Email / Telegram pager.  */
 /*                                                                     */
-/* The two pages are navigated by horizontal drag / touch swipe only   */
-/* (two dots at the bottom show the current page), matching the        */
-/* certificate strip's plain-swipe rule — no tab buttons, no autoplay. */
+/* One swipe (or one trackpad flick / arrow key) moves exactly one     */
+/* page. The track is transform-driven, so the motion is smooth and    */
+/* predictable — no hold-and-drag physics.                             */
 /*                                                                     */
 /* Delivery is INTENTIONALLY A STUB: the UI is complete and validates, */
 /* but sending is simulated. Wire the real pipeline here (Resend for   */
@@ -27,6 +27,9 @@ type Errors = Partial<Record<'email' | 'message', string>>;
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PAGES: Channel[] = ['email', 'telegram'];
+const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
+const DUR = 520;
+const SWIPE_THRESHOLD = 46;
 
 async function deliverContact(payload: { channel: Channel } & Fields): Promise<void> {
   // TODO(owner): replace this stub with the real send —
@@ -37,15 +40,15 @@ async function deliverContact(payload: { channel: Channel } & Fields): Promise<v
   await new Promise((r) => setTimeout(r, 700));
 }
 
-const CHIPS = {
-  optional:
-    'font-[var(--font-mono)] text-[10px] font-medium tracking-[0.18em] text-[#71717a] uppercase dark:text-zinc-500',
-  required:
-    'font-[var(--font-mono)] text-[10px] font-medium tracking-[0.18em] text-[#3f3f46] uppercase dark:text-zinc-300',
-} as const;
+const chipMuted =
+  'font-[var(--font-mono)] text-[9.5px] font-medium tracking-[0.16em] text-[#71717a] uppercase dark:text-zinc-500';
+const chipStrong =
+  'font-[var(--font-mono)] text-[9.5px] font-medium tracking-[0.16em] text-[#3f3f46] uppercase dark:text-zinc-300';
 
 const inputCls =
-  'w-full select-text rounded-2xl border border-[#71717a]/30 bg-white/80 px-4 py-3 text-sm text-[#3f3f46] placeholder:text-[#71717a]/60 outline-none transition-colors duration-200 focus:border-[#3f3f46] focus:ring-2 focus:ring-[#3f3f46]/20 dark:border-[#71717a]/35 dark:bg-[#09090b]/60 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-zinc-200 dark:focus:ring-zinc-200/20';
+  'mt-2 w-full rounded-xl border border-[#71717a]/25 bg-white/70 px-3.5 py-2.5 text-sm text-[#3f3f46] placeholder:text-[#71717a]/55 outline-none transition-[border-color,box-shadow,background-color] duration-200 focus:border-[#3f3f46] focus:bg-white focus:ring-2 focus:ring-[#3f3f46]/12 dark:border-[#71717a]/30 dark:bg-white/[0.035] dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-zinc-300 dark:focus:bg-white/[0.06] dark:focus:ring-zinc-200/15';
+
+const errorCls = 'mt-2 flex items-start gap-1.5 text-[11px] leading-snug text-[#3f3f46] dark:text-zinc-300';
 
 const IDS: Record<Channel, Record<keyof Fields, string>> = {
   email: { name: 'contact-name', email: 'contact-email', message: 'contact-message' },
@@ -59,6 +62,7 @@ export interface ContactFormProps {
 
 export default function ContactForm({ onType }: ContactFormProps) {
   const [page, setPage] = useState(0);
+  const pageRef = useRef(0);
   const [fields, setFields] = useState<Record<Channel, Fields>>({
     email: { name: '', email: '', message: '' },
     telegram: { name: '', email: '', message: '' },
@@ -66,34 +70,65 @@ export default function ContactForm({ onType }: ContactFormProps) {
   const [errors, setErrors] = useState<Record<Channel, Errors>>({ email: {}, telegram: {} });
   const [status, setStatus] = useState<Status>('idle');
 
-  const viewportRef = useRef<HTMLDivElement>(null);
-  const trackRef = useRef<HTMLDivElement>(null);
-  const pageRef = useRef(0);
-  const dragRef = useRef({ active: false, pid: -1, startX: 0, dx: 0, w: 0, lastX: 0, lastT: 0, v: 0 });
+  const viewportRef = useRef<HTMLDivElement | null>(null);
+  const trackRef = useRef<HTMLDivElement | null>(null);
+  const widthRef = useRef(0);
+  const swipeGuard = useRef(false);
+  const gesture = useRef<{ x: number; y: number } | null>(null);
+  const stepRef = useRef<(d: number) => void>(() => {});
 
-  const applyOffset = (px: number, animate: boolean) => {
+  const offsetFor = (p: number) => -p * widthRef.current;
+  const applyOffset = (animate: boolean) => {
     const t = trackRef.current;
     if (!t) return;
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    t.style.transition = animate && !reduce ? 'transform 320ms cubic-bezier(0.65,0,0.35,1)' : 'none';
-    t.style.transform = `translate3d(${px}px, 0, 0)`;
+    t.style.transition = animate && !reduce ? `transform ${DUR}ms ${EASE}` : 'none';
+    t.style.transform = `translate3d(${offsetFor(pageRef.current)}px, 0, 0)`;
   };
 
   const goTo = (p: number, animate = true) => {
-    const vp = viewportRef.current;
     const target = Math.max(0, Math.min(PAGES.length - 1, p));
+    if (target === pageRef.current) {
+      applyOffset(animate);
+      return;
+    }
     pageRef.current = target;
     setPage(target);
-    if (vp) applyOffset(-target * vp.clientWidth, animate);
+    applyOffset(animate);
   };
+  stepRef.current = (d: number) => goTo(pageRef.current + d);
 
+  /* measure + keep the track aligned on resize */
   useEffect(() => {
-    const onResize = () => {
-      const vp = viewportRef.current;
-      if (vp) applyOffset(-pageRef.current * vp.clientWidth, false);
+    const vp = viewportRef.current;
+    if (!vp) return;
+    const measure = () => {
+      widthRef.current = vp.clientWidth;
+      applyOffset(false);
     };
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
+    const ro = new ResizeObserver(measure);
+    ro.observe(vp);
+    measure();
+    return () => ro.disconnect();
+    // applyOffset reads refs only
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /* horizontal trackpad flick = one page */
+  useEffect(() => {
+    const vp = viewportRef.current;
+    if (!vp) return;
+    let lock = 0;
+    const onWheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) || Math.abs(e.deltaX) < 10) return;
+      e.preventDefault();
+      const now = performance.now();
+      if (now - lock < 420) return;
+      lock = now;
+      stepRef.current(e.deltaX > 0 ? 1 : -1);
+    };
+    vp.addEventListener('wheel', onWheel, { passive: false });
+    return () => vp.removeEventListener('wheel', onWheel);
   }, []);
 
   const channel = PAGES[page];
@@ -123,58 +158,28 @@ export default function ContactForm({ onType }: ContactFormProps) {
     setStatus('sent');
   };
 
-  /* ---- swipe (plain drag / touch, the certificate strip's rule) ---- */
-
+  /* ---- one swipe left or right = one page --------------------------- */
   const onPointerDown = (e: RPointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 || status === 'sending') return;
-    const el = e.target as HTMLElement;
     // never steal a press from the fields themselves
+    const el = e.target as HTMLElement;
     if (el.closest('input, textarea, button, a, select, label')) return;
-    e.preventDefault();
-    const vp = e.currentTarget;
-    const d = dragRef.current;
-    d.active = true;
-    d.pid = e.pointerId;
-    d.startX = e.clientX;
-    d.dx = 0;
-    d.w = vp.clientWidth;
-    d.lastX = e.clientX;
-    d.lastT = performance.now();
-    d.v = 0;
-    vp.setPointerCapture(e.pointerId);
-    const t = trackRef.current;
-    if (t) t.style.transition = 'none';
+    gesture.current = { x: e.clientX, y: e.clientY };
   };
 
-  const onPointerMove = (e: RPointerEvent<HTMLDivElement>) => {
-    const d = dragRef.current;
-    if (!d.active) return;
-    const now = performance.now();
-    const dt = Math.max(1, now - d.lastT);
-    d.v = (e.clientX - d.lastX) / dt;
-    d.lastX = e.clientX;
-    d.lastT = now;
-    d.dx = e.clientX - d.startX;
-    let x = -pageRef.current * d.w + d.dx;
-    const min = -(PAGES.length - 1) * d.w;
-    if (x > 0) x *= 0.3;
-    if (x < min) x = min + (x - min) * 0.3;
-    applyOffset(x, false);
-  };
-
-  const finishDrag = (e: RPointerEvent<HTMLDivElement>) => {
-    const d = dragRef.current;
-    if (!d.active) return;
-    d.active = false;
-    try {
-      e.currentTarget.releasePointerCapture(d.pid);
-    } catch {
-      /* already released */
+  const onPointerUp = (e: RPointerEvent<HTMLDivElement>) => {
+    const g = gesture.current;
+    gesture.current = null;
+    if (!g) return;
+    const dx = e.clientX - g.x;
+    const dy = e.clientY - g.y;
+    if (Math.abs(dx) > SWIPE_THRESHOLD && Math.abs(dx) > Math.abs(dy) * 1.15) {
+      swipeGuard.current = true;
+      window.setTimeout(() => {
+        swipeGuard.current = false;
+      }, 80);
+      stepRef.current(dx < 0 ? 1 : -1);
     }
-    const flick = Math.abs(d.v) > 0.45;
-    const step =
-      d.dx < -d.w * 0.22 || (flick && d.v < 0) ? 1 : d.dx > d.w * 0.22 || (flick && d.v > 0) ? -1 : 0;
-    goTo(pageRef.current + step);
   };
 
   /* ------------------------------- fields ------------------------------- */
@@ -182,13 +187,13 @@ export default function ContactForm({ onType }: ContactFormProps) {
   const pageFields = (ch: Channel) => {
     const err = errors[ch];
     return (
-      <div className="space-y-5">
+      <div className="space-y-4">
         <div>
-          <div className="flex items-baseline justify-between gap-3">
-            <label htmlFor={IDS[ch].name} className="text-sm font-medium text-[#3f3f46] dark:text-zinc-200">
-              Name
+          <div className="flex items-center justify-between gap-3">
+            <label htmlFor={IDS[ch].name} className="text-[13px] font-medium text-[#3f3f46] dark:text-zinc-200">
+              Name <span className="font-normal text-[#71717a] dark:text-zinc-500">(optional)</span>
             </label>
-            <span className={CHIPS.optional}>Optional</span>
+            <span className={chipMuted}>01</span>
           </div>
           <input
             id={IDS[ch].name}
@@ -197,17 +202,19 @@ export default function ContactForm({ onType }: ContactFormProps) {
             value={fields[ch].name}
             onChange={set(ch, 'name')}
             placeholder="What should I call you?"
-            className={`mt-2 ${inputCls}`}
+            className={inputCls}
           />
         </div>
 
         {ch === 'email' && (
           <div>
-            <div className="flex items-baseline justify-between gap-3">
-              <label htmlFor={IDS[ch].email} className="text-sm font-medium text-[#3f3f46] dark:text-zinc-200">
-                Email address
+            <div className="flex items-center justify-between gap-3">
+              <label htmlFor={IDS[ch].email} className="text-[13px] font-medium text-[#3f3f46] dark:text-zinc-200">
+                Email <span className="text-[#3f3f46] dark:text-zinc-300">*</span>
               </label>
-              <span className={CHIPS.required}>Required</span>
+              <span className={err.email ? chipStrong : chipMuted}>
+                {err.email ? 'Check' : '02'}
+              </span>
             </div>
             <input
               id={IDS[ch].email}
@@ -217,16 +224,15 @@ export default function ContactForm({ onType }: ContactFormProps) {
               onChange={set(ch, 'email')}
               aria-invalid={err.email ? true : undefined}
               placeholder="you@example.com"
-              className={`mt-2 ${inputCls} ${
-                err.email ? 'border-[#3f3f46] ring-2 ring-[#3f3f46]/20 dark:border-zinc-200 dark:ring-zinc-200/20' : ''
+              className={`${inputCls} ${
+                err.email
+                  ? 'border-[#3f3f46]/50 focus:border-[#3f3f46] dark:border-zinc-300/50'
+                  : ''
               }`}
             />
             {err.email && (
-              <p
-                role="alert"
-                className="mt-2 font-[var(--font-mono)] text-[10px] font-medium tracking-[0.16em] text-[#3f3f46] uppercase dark:text-zinc-200"
-              >
-                <span aria-hidden>× </span>
+              <p role="alert" className={errorCls}>
+                <span aria-hidden className="font-[var(--font-mono)]">×</span>
                 {err.email}
               </p>
             )}
@@ -234,29 +240,30 @@ export default function ContactForm({ onType }: ContactFormProps) {
         )}
 
         <div>
-          <div className="flex items-baseline justify-between gap-3">
-            <label htmlFor={IDS[ch].message} className="text-sm font-medium text-[#3f3f46] dark:text-zinc-200">
-              Message
+          <div className="flex items-center justify-between gap-3">
+            <label htmlFor={IDS[ch].message} className="text-[13px] font-medium text-[#3f3f46] dark:text-zinc-200">
+              Message <span className="text-[#3f3f46] dark:text-zinc-300">*</span>
             </label>
-            <span className={CHIPS.required}>Required</span>
+            <span className={err.message ? chipStrong : chipMuted}>
+              {err.message ? 'Check' : ch === 'email' ? '03' : '02'}
+            </span>
           </div>
           <textarea
             id={IDS[ch].message}
-            rows={5}
+            rows={4}
             value={fields[ch].message}
             onChange={set(ch, 'message')}
             aria-invalid={err.message ? true : undefined}
             placeholder="A short introduction, an idea, or a project worth discussing…"
-            className={`mt-2 resize-y ${inputCls} ${
-              err.message ? 'border-[#3f3f46] ring-2 ring-[#3f3f46]/20 dark:border-zinc-200 dark:ring-zinc-200/20' : ''
+            className={`${inputCls} resize-none ${
+              err.message
+                ? 'border-[#3f3f46]/50 focus:border-[#3f3f46] dark:border-zinc-300/50'
+                : ''
             }`}
           />
           {err.message && (
-            <p
-              role="alert"
-              className="mt-2 font-[var(--font-mono)] text-[10px] font-medium tracking-[0.16em] text-[#3f3f46] uppercase dark:text-zinc-200"
-            >
-              <span aria-hidden>× </span>
+            <p role="alert" className={errorCls}>
+              <span aria-hidden className="font-[var(--font-mono)]">×</span>
               {err.message}
             </p>
           )}
@@ -266,30 +273,40 @@ export default function ContactForm({ onType }: ContactFormProps) {
   };
 
   const cta = (ch: Channel) => (
-    <button
-      type="submit"
-      disabled={status === 'sending'}
-      className="group/cta mt-auto inline-flex w-full cursor-pointer items-center justify-center gap-3 rounded-full bg-[#3f3f46] py-3 pr-2 pl-6 text-sm font-medium text-white transition-colors duration-200 hover:bg-black focus:outline-none focus-visible:ring-2 focus-visible:ring-[#3f3f46] focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-70 dark:bg-zinc-200 dark:text-[#09090b] dark:hover:bg-white dark:focus-visible:ring-zinc-200"
-    >
-      {status === 'sending' ? 'Sending…' : ch === 'email' ? 'Send message' : 'Send on Telegram'}
-      <span
-        aria-hidden
-        className="grid h-9 w-9 place-items-center rounded-full bg-white text-[#3f3f46] transition-transform duration-300 group-hover/cta:translate-x-0.5 dark:bg-[#09090b] dark:text-zinc-100"
+    <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-[#71717a]/15 pt-5 dark:border-[#71717a]/20">
+      <p className="font-[var(--font-mono)] text-[10px] tracking-[0.14em] text-[#71717a] uppercase dark:text-zinc-500">
+        {ch === 'email' ? 'Direct email' : 'Telegram DM'}
+        <span aria-hidden className="mx-1.5">·</span>
+        * required
+      </p>
+      <button
+        type="submit"
+        disabled={status === 'sending'}
+        className="group/cta inline-flex h-10 cursor-pointer items-center gap-2.5 rounded-full bg-[#3f3f46] pr-1.5 pl-4 text-[13px] font-medium text-white transition-colors duration-200 hover:bg-black focus:outline-none focus-visible:ring-2 focus-visible:ring-[#3f3f46] focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-70 dark:bg-zinc-200 dark:text-[#09090b] dark:hover:bg-white dark:focus-visible:ring-zinc-200"
       >
-        {status === 'sending' ? (
-          <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent motion-reduce:animate-none" />
-        ) : (
-          <ArrowRight className="h-4 w-4" />
-        )}
-      </span>
-    </button>
+        {status === 'sending' ? 'Sending…' : ch === 'email' ? 'Send message' : 'Send on Telegram'}
+        <span
+          aria-hidden
+          className="grid h-7 w-7 place-items-center rounded-full bg-white text-[#3f3f46] transition-transform duration-300 group-hover/cta:translate-x-0.5 dark:bg-[#09090b] dark:text-zinc-100"
+        >
+          {status === 'sending' ? (
+            <span className="h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent motion-reduce:animate-none" />
+          ) : (
+            <ArrowRight className="h-3.5 w-3.5" />
+          )}
+        </span>
+      </button>
+    </div>
   );
 
   /* -------------------------------- card -------------------------------- */
 
   return (
-    <article className="relative rounded-[28px] border border-[#71717a]/25 bg-white/72 p-6 shadow-sm backdrop-blur-xl sm:p-8 lg:p-10 dark:border-[#71717a]/30 dark:bg-[#18181b]/60">
-      <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-px rounded-t-[28px] bg-gradient-to-r from-transparent via-white/60 to-transparent dark:via-white/10" />
+    <article className="relative rounded-[26px] border border-[#71717a]/25 bg-white/70 p-5 shadow-[0_24px_60px_-42px_rgba(24,24,27,0.45)] backdrop-blur-xl sm:p-7 dark:border-[#71717a]/30 dark:bg-[#0f0f12]/70 dark:shadow-[0_24px_70px_-36px_rgba(0,0,0,0.85)]">
+      <span
+        aria-hidden
+        className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-[#71717a]/30 to-transparent dark:via-white/10"
+      />
       {/* corner markers — same plus motif as the AeroShards field */}
       <span aria-hidden className="pointer-events-none absolute top-2.5 left-3 font-[var(--font-mono)] text-[10px] text-[#71717a]/50 dark:text-zinc-500/70">+</span>
       <span aria-hidden className="pointer-events-none absolute top-2.5 right-3 font-[var(--font-mono)] text-[10px] text-[#71717a]/50 dark:text-zinc-500/70">+</span>
@@ -297,7 +314,7 @@ export default function ContactForm({ onType }: ContactFormProps) {
       <span aria-hidden className="pointer-events-none absolute right-3 bottom-2.5 font-[var(--font-mono)] text-[10px] text-[#71717a]/50 dark:text-zinc-500/70">+</span>
 
       {/* mono header row */}
-      <div className="flex items-center gap-3 font-[var(--font-mono)] text-[10.5px] font-medium tracking-[0.18em] text-[#71717a] uppercase dark:text-zinc-400">
+      <div className="relative z-10 flex items-center gap-3 font-[var(--font-mono)] text-[10.5px] font-medium tracking-[0.18em] text-[#71717a] uppercase dark:text-zinc-400">
         <span>01</span>
         <span aria-hidden className="h-px w-6 bg-[#71717a]/40" />
         <span aria-hidden>+</span>
@@ -329,8 +346,7 @@ export default function ContactForm({ onType }: ContactFormProps) {
           </button>
         </div>
       ) : (
-        <div className="relative z-10 mt-7">
-          {/* swipe pager: drag / touch horizontally; two dots below */}
+        <div className="relative z-10 mt-6">
           <div
             ref={viewportRef}
             role="group"
@@ -339,22 +355,23 @@ export default function ContactForm({ onType }: ContactFormProps) {
             onKeyDown={(e) => {
               if (e.key === 'ArrowLeft') {
                 e.preventDefault();
-                goTo(pageRef.current - 1);
+                stepRef.current(-1);
               } else if (e.key === 'ArrowRight') {
                 e.preventDefault();
-                goTo(pageRef.current + 1);
+                stepRef.current(1);
               }
             }}
             onPointerDown={onPointerDown}
-            onPointerMove={onPointerMove}
-            onPointerUp={finishDrag}
-            onPointerCancel={finishDrag}
-            className="touch-pan-y cursor-grab select-none overflow-hidden rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[#71717a] active:cursor-grabbing"
+            onPointerUp={onPointerUp}
+            onPointerCancel={() => {
+              gesture.current = null;
+            }}
+            className="touch-pan-y select-none overflow-hidden outline-none focus-visible:ring-2 focus-visible:ring-[#71717a] focus-visible:ring-offset-4 focus-visible:ring-offset-white dark:focus-visible:ring-offset-[#09090b]"
           >
             <div ref={trackRef} className="flex items-stretch">
               {PAGES.map((ch) => (
                 <div key={ch} className="flex w-full shrink-0 flex-col">
-                  <form onSubmit={onSubmit(ch)} noValidate className="flex flex-1 flex-col">
+                  <form onSubmit={onSubmit(ch)} noValidate className="flex min-h-[420px] flex-1 flex-col px-0.5 py-0.5">
                     {pageFields(ch)}
                     {cta(ch)}
                   </form>
@@ -363,15 +380,37 @@ export default function ContactForm({ onType }: ContactFormProps) {
             </div>
           </div>
 
-          {/* two-dot page indicator */}
-          <div aria-hidden className="mt-6 flex items-center justify-center gap-2">
-            {PAGES.map((_, i) => (
-              <span
-                key={i}
-                className={`h-1.5 w-1.5 rounded-full transition-colors duration-300 motion-reduce:transition-none ${
-                  page === i ? 'bg-[#3f3f46] dark:bg-zinc-200' : 'bg-[#71717a]/35 dark:bg-zinc-500/50'
-                }`}
-              />
+          {/* page indicator — also clickable for keyboard/screen-reader users */}
+          <div className="mt-5 flex items-center justify-center gap-3">
+            {PAGES.map((ch, i) => (
+              <button
+                key={ch}
+                type="button"
+                onClick={() => {
+                  if (swipeGuard.current) return;
+                  goTo(i);
+                }}
+                aria-label={`Show ${ch} form`}
+                aria-current={page === i ? 'true' : undefined}
+                className="group/dot inline-flex cursor-pointer items-center gap-2 rounded-full px-1 py-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#71717a]"
+              >
+                <span
+                  className={`h-1.5 rounded-full transition-all duration-300 ${
+                    page === i
+                      ? 'w-5 bg-[#3f3f46] dark:bg-zinc-200'
+                      : 'w-1.5 bg-[#71717a]/35 group-hover/dot:bg-[#71717a]/60 dark:bg-zinc-500/50'
+                  }`}
+                />
+                <span
+                  className={`font-[var(--font-mono)] text-[9px] tracking-[0.16em] uppercase transition-colors duration-200 ${
+                    page === i
+                      ? 'text-[#3f3f46] dark:text-zinc-200'
+                      : 'text-[#71717a]/70 dark:text-zinc-500'
+                  }`}
+                >
+                  {ch}
+                </span>
+              </button>
             ))}
           </div>
         </div>
