@@ -39,6 +39,8 @@ const MOVE_SUPPRESS = 6;
 
 const pad2 = (v: number) => String(v).padStart(2, '0');
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+/** whole logical pixels: fractional x re-resamples the cards every frame */
+const snap = (v: number) => Math.round(v);
 
 export default function CertTriPanel({ items, onSelect }: CertTriPanelProps) {
   const { isDark } = useTheme();
@@ -273,7 +275,7 @@ export default function CertTriPanel({ items, onSelect }: CertTriPanelProps) {
     const track = trackRef.current;
     if (!track) return;
     track.style.transition = 'none';
-    track.style.transform = `translate3d(${base + dx}px, 0, 0)`;
+    track.style.transform = `translate3d(${snap(base + dx)}px, 0, 0)`;
   };
   // While the pointer is down the finger leads: cancel any settle in flight.
   // useLayoutEffect runs before the first paint of the dragging render, so
@@ -288,7 +290,7 @@ export default function CertTriPanel({ items, onSelect }: CertTriPanelProps) {
     // "none" from parking the strip at 0
     const x = Math.abs(m) > 1 || m === resting ? m : resting;
     track.style.transition = 'none';
-    track.style.transform = `translate3d(${x}px, 0, 0)`;
+    track.style.transform = `translate3d(${snap(x)}px, 0, 0)`;
     // runs when the gesture starts; cur/width are read once, on purpose
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dragging]);
@@ -368,6 +370,13 @@ export default function CertTriPanel({ items, onSelect }: CertTriPanelProps) {
   return (
     <div className="w-full select-none">
       <style>{`
+        /* Phones pay for every large blurred layer twice over on a swipe.
+           The mat already lifts the card off the page; skip the drop shadow
+           and the frosted nav buttons there. */
+        @media (max-width: 719px), (pointer: coarse) {
+          .cert-face { filter: none !important }
+          .cert-nav { -webkit-backdrop-filter: none !important; backdrop-filter: none !important }
+        }
         .cert-hint { opacity: 0; transform: translateY(6px); transition: opacity .5s ease, transform .6s cubic-bezier(.16,1,.3,1); }
         .cert-side:hover .cert-hint { opacity: 1; transform: none; }
         @media (hover: none) { .cert-hint { display: none } }
@@ -401,7 +410,13 @@ export default function CertTriPanel({ items, onSelect }: CertTriPanelProps) {
           className="flex h-full"
           style={{
             gap: `${G}%`,
-            transform: `translate3d(${offset + dragX}px, 0, 0)`,
+            // Rounding to whole device pixels matters here. Left on a
+            // fractional x, the card borders, rounded corners and the
+            // certificate image get re-resampled every frame of the glide,
+            // which reads as a shimmer on a phone screen. Snapping keeps the
+            // picture pixel-identical between frames; this is what keeps the
+            // 30fps phones actually deliver looking steady.
+            transform: `translate3d(${snap(offset + dragX)}px, 0, 0)`,
             transition:
               dragging || instant || !width ? 'none' : `transform ${dur}ms ${EASE}`,
             willChange: 'transform',
@@ -433,10 +448,18 @@ export default function CertTriPanel({ items, onSelect }: CertTriPanelProps) {
                   }
                 }}
                 className={`relative h-full shrink-0 grow-0 ${on ? '' : 'cert-side cursor-pointer'}`}
-                style={{ flex: `0 0 ${C}%`, zIndex: on ? 2 : 1 }}
+                // Only the centre card sits in front. If the side cards shared
+                // a z-index together with the centre's `will-change`, the
+                // browser had to keep every overlapping card holding a
+                // drop-shadow filter and backdrop-blur in the same paint unit
+                // and re-filter the whole strip each frame — far too heavy on
+                // a phone, and the reason a swipe there lagged while desktop
+                // was fine. Without a z-index they become their own
+                // compositing layers and the strip just moves them.
+                style={{ flex: `0 0 ${C}%`, zIndex: on ? 1 : undefined }}
               >
                 <div
-                  className="absolute inset-0"
+                  className="cert-face absolute inset-0"
                   style={{
                     // Light mode: keep the blur tight. The old 44px blur from
                     // both neighbouring cards filled the whole gap between
@@ -631,7 +654,7 @@ export default function CertTriPanel({ items, onSelect }: CertTriPanelProps) {
           type="button"
           aria-label="Previous certificate"
           onClick={() => stepRef.current(-1)}
-          className="grid h-10 w-10 cursor-pointer place-items-center rounded-full border border-[#3f3f46]/18 bg-white/70 text-[#3f3f46] backdrop-blur-sm transition-colors hover:border-[#3f3f46]/45 hover:bg-white focus-visible:ring-2 focus-visible:ring-[#3f3f46]/40 focus-visible:outline-none dark:border-white/12 dark:bg-white/[0.06] dark:text-zinc-200 dark:hover:border-white/30 dark:hover:bg-white/[0.12] dark:focus-visible:ring-zinc-200/60"
+          className="cert-nav grid h-10 w-10 cursor-pointer place-items-center rounded-full border border-[#3f3f46]/18 bg-white/70 text-[#3f3f46] transition-colors hover:border-[#3f3f46]/45 hover:bg-white focus-visible:ring-2 focus-visible:ring-[#3f3f46]/40 focus-visible:outline-none dark:border-white/12 dark:bg-white/[0.06] dark:text-zinc-200 dark:hover:border-white/30 dark:hover:bg-white/[0.12] dark:focus-visible:ring-zinc-200/60"
         >
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" style={{ transform: 'scaleX(-1)' }}>
             <path
@@ -676,7 +699,7 @@ export default function CertTriPanel({ items, onSelect }: CertTriPanelProps) {
           type="button"
           aria-label="Next certificate"
           onClick={() => stepRef.current(1)}
-          className="grid h-10 w-10 cursor-pointer place-items-center rounded-full border border-[#3f3f46]/18 bg-white/70 text-[#3f3f46] backdrop-blur-sm transition-colors hover:border-[#3f3f46]/45 hover:bg-white focus-visible:ring-2 focus-visible:ring-[#3f3f46]/40 focus-visible:outline-none dark:border-white/12 dark:bg-white/[0.06] dark:text-zinc-200 dark:hover:border-white/30 dark:hover:bg-white/[0.12] dark:focus-visible:ring-zinc-200/60"
+          className="cert-nav grid h-10 w-10 cursor-pointer place-items-center rounded-full border border-[#3f3f46]/18 bg-white/70 text-[#3f3f46] transition-colors hover:border-[#3f3f46]/45 hover:bg-white focus-visible:ring-2 focus-visible:ring-[#3f3f46]/40 focus-visible:outline-none dark:border-white/12 dark:bg-white/[0.06] dark:text-zinc-200 dark:hover:border-white/30 dark:hover:bg-white/[0.12] dark:focus-visible:ring-zinc-200/60"
         >
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
             <path
