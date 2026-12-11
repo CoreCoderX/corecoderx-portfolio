@@ -73,7 +73,14 @@ export default function CertTriPanel({ items, onSelect }: CertTriPanelProps) {
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const jumpTimer = useRef(0);
   const swiped = useRef(false);
-  const gesture = useRef<{ x: number; y: number; dx: number; dy: number; moved: number } | null>(null);
+  const gesture = useRef<{
+    x: number;
+    y: number;
+    dx: number;
+    dy: number;
+    moved: number;
+    cancelled: boolean;
+  } | null>(null);
   const cleanupRef = useRef<(() => void) | null>(null);
   const stepRef = useRef<(d: number) => void>(() => {});
 
@@ -176,16 +183,11 @@ export default function CertTriPanel({ items, onSelect }: CertTriPanelProps) {
     }
   };
 
-  // One gesture = one step. A short lock on step() itself absorbs any
-  // duplicate fire (release click, synthetic re-dispatch) right after a
-  // swipe, while still allowing a deliberate second swipe ~300ms later.
-  const lastStepAt = useRef(0);
-  const step = (d: number) => {
-    const now = performance.now();
-    if (now - lastStepAt.current < 300) return;
-    lastStepAt.current = now;
-    goTo(curRef.current + d);
-  };
+  // One gesture = one step, enforced at each gesture source (pointer
+  // commit fires once per gesture, wheel steps once per stream, clicks
+  // after a swipe are suppressed) — deliberately NO global step lock:
+  // a lock here silently swallows deliberate fast follow-up swipes.
+  const step = (d: number) => goTo(curRef.current + d);
   stepRef.current = step;
 
   /* ---- horizontal wheel / trackpad flick -----------------------------
@@ -227,7 +229,14 @@ export default function CertTriPanel({ items, onSelect }: CertTriPanelProps) {
      The pointer is tracked on window for the whole gesture, so leaving the
      strip mid-drag never strands it, and pointercancel (the browser taking
      over a vertical scroll) simply settles the current drag.            */
-  const commit = (g: { x: number; y: number; dx: number; dy: number; moved: number }) => {
+  const commit = (g: {
+    x: number;
+    y: number;
+    dx: number;
+    dy: number;
+    moved: number;
+    cancelled: boolean;
+  }) => {
     gesture.current = null;
     setDragging(false);
     setDragX(0);
@@ -239,14 +248,18 @@ export default function CertTriPanel({ items, onSelect }: CertTriPanelProps) {
         swiped.current = false;
       }, 350);
     }
-    if (Math.abs(g.dx) > SWIPE_THRESHOLD && Math.abs(g.dx) > Math.abs(g.dy) * 1.15) {
+    if (
+      !g.cancelled &&
+      Math.abs(g.dx) > SWIPE_THRESHOLD &&
+      Math.abs(g.dx) > Math.abs(g.dy) * 1.15
+    ) {
       stepRef.current(g.dx < 0 ? 1 : -1);
     }
   };
 
   const onDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
-    const g = { x: e.clientX, y: e.clientY, dx: 0, dy: 0, moved: 0 };
+    const g = { x: e.clientX, y: e.clientY, dx: 0, dy: 0, moved: 0, cancelled: false };
     gesture.current = g;
     // cut any in-flight settle so the strip answers the finger immediately
     setDragging(true);
@@ -254,8 +267,8 @@ export default function CertTriPanel({ items, onSelect }: CertTriPanelProps) {
     function detach() {
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
-      window.removeEventListener('pointercancel', onUp);
-      window.removeEventListener('blur', onUp);
+      window.removeEventListener('pointercancel', onCancel);
+      window.removeEventListener('blur', onCancel);
       if (cleanupRef.current === detach) cleanupRef.current = null;
     }
 
@@ -269,22 +282,34 @@ export default function CertTriPanel({ items, onSelect }: CertTriPanelProps) {
       g.dx = ev.clientX - g.x;
       g.dy = ev.clientY - g.y;
       g.moved = Math.max(g.moved, Math.abs(g.dx), Math.abs(g.dy));
-      // a vertical drag is a page scroll, not a swipe
-      if (Math.abs(g.dy) > 16 && Math.abs(g.dy) > Math.abs(g.dx) * 1.4) {
-        finish();
-        return;
-      }
+      // No early vertical abort: real swipes often start diagonally and
+      // straighten out, and killing the gesture on an early vertical
+      // blip made fast swipes randomly fail. Dominance is judged once
+      // at release; true scroll takeovers arrive as pointercancel.
       setDragX(g.dx);
     }
 
-    function onUp() {
+    function onUp(ev: PointerEvent) {
+      // Judge the gesture by where the finger actually lifted, not by
+      // the last move event — a fast flick's final move can still be
+      // under threshold while the release point is well past it.
+      g.dx = ev.clientX - g.x;
+      g.dy = ev.clientY - g.y;
+      g.moved = Math.max(g.moved, Math.abs(g.dx), Math.abs(g.dy));
+      finish();
+    }
+
+    function onCancel() {
+      // The browser claimed this gesture (scroll takeover) or the
+      // window lost focus — settle the drag without paging.
+      g.cancelled = true;
       finish();
     }
 
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
-    window.addEventListener('pointercancel', onUp);
-    window.addEventListener('blur', onUp);
+    window.addEventListener('pointercancel', onCancel);
+    window.addEventListener('blur', onCancel);
     cleanupRef.current = detach;
   };
 
