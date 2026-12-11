@@ -74,6 +74,32 @@ export default function ContactForm({ onType }: ContactFormProps) {
 
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const trackRef = useRef<HTMLDivElement | null>(null);
+  // the phone break line; its own offset inside the panel feeds the notch mask
+  const rowRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const row = rowRef.current;
+    const plate = row?.closest('.contact-notch') as HTMLElement | null;
+    if (!row || !plate) return;
+    let raf = 0;
+    const place = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const r = row.getBoundingClientRect();
+        const p = plate.getBoundingClientRect();
+        if (p.height > 0) plate.style.setProperty('--notch-y', `${r.top + r.height / 2 - p.top}px`);
+      });
+    };
+    place();
+    const ro = new ResizeObserver(place);
+    ro.observe(plate);
+    ro.observe(row);
+    window.addEventListener('resize', place);
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+      window.removeEventListener('resize', place);
+    };
+  }, []);
   const widthRef = useRef(0);
   const swipeGuard = useRef(false);
   const gesture = useRef<{ x: number; y: number } | null>(null);
@@ -403,8 +429,26 @@ export default function ContactForm({ onType }: ContactFormProps) {
             </div>
           </div>
 
+          {/* perforated break line (phones): the desktop "+" column laid on
+              its side, cutting through the panel's left and right edges just
+              under the form. index.css masks those notches open. */}
+          <div
+            ref={rowRef}
+            aria-hidden
+            className="relative mt-6 flex h-[15px] w-full items-center justify-between overflow-visible px-2 lg:hidden"
+          >
+            {Array.from({ length: 15 }).map((_, i) => (
+              <span
+                key={i}
+                className="font-[var(--font-mono)] text-[11px] leading-none text-[#71717a]/75 dark:text-zinc-400/90"
+              >
+                +
+              </span>
+            ))}
+          </div>
+
           {/* page indicator — also clickable for keyboard/screen-reader users */}
-          <div className="mt-5 flex items-center justify-center gap-3">
+          <div className="mt-4 flex items-center justify-center gap-3">
             {PAGES.map((ch, i) => (
               <button
                 key={ch}

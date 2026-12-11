@@ -53,10 +53,11 @@
   }
 }
 
-/* Contact ticket notches - desktop only, where the "+" break line shows.
-   The plate is masked open in a half-disc at the top and bottom edge on
-   the break line, so its straight border never crosses the notch; only
-   the curved outline (drawn above the plate) remains. */
+/* Contact ticket notches. The plate is masked open in a half-disc where a
+   break line meets its edge, so a straight border never crosses the notch;
+   only the curved outline remains. Two passes: the vertical line on
+   desktop, the horizontal one under the form on phones (each @media wins
+   by source order). Both use intersect, so the mask follows the box. */
 @media (min-width: 1024px) {
   .contact-notch {
     -webkit-mask-image:
@@ -65,6 +66,19 @@
     mask-image:
       radial-gradient(circle 16px at 41.6667% 0, transparent 15.4px, #000 16px),
       radial-gradient(circle 16px at 41.6667% 100%, transparent 15.4px, #000 16px);
+    -webkit-mask-composite: source-in;
+    mask-composite: intersect;
+  }
+}
+
+@media (max-width: 1023.98px) {
+  .contact-notch {
+    -webkit-mask-image:
+      radial-gradient(circle 22px at 0 var(--notch-y, 100%), transparent 20px, #000 21px),
+      radial-gradient(circle 22px at 100% var(--notch-y, 100%), transparent 20px, #000 21px);
+    mask-image:
+      radial-gradient(circle 22px at 0 var(--notch-y, 100%), transparent 20px, #000 21px),
+      radial-gradient(circle 22px at 100% var(--notch-y, 100%), transparent 20px, #000 21px);
     -webkit-mask-composite: source-in;
     mask-composite: intersect;
   }

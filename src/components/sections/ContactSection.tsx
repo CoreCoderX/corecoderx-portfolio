@@ -83,7 +83,7 @@ export default function ContactSection() {
         <Reveal className="mt-10 lg:mt-12">
           <div className="relative mx-auto w-full max-w-[1240px] rounded-[28px] shadow-[0_40px_90px_-32px_rgba(9,9,11,0.28)] dark:shadow-[0_40px_90px_-32px_rgba(0,0,0,0.85)]">
             <div
-              className="contact-notch relative grid w-full overflow-hidden rounded-[28px] border border-[#71717a]/25 bg-gradient-to-br from-white/60 via-white/35 to-white/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.7),inset_0_-1px_0_rgba(9,9,11,0.05)] ring-1 ring-white/50 ring-inset backdrop-blur-xl backdrop-saturate-150 lg:grid-cols-12 dark:border-white/10 dark:bg-[#0f0f12]/45 dark:bg-gradient-to-br dark:from-white/[0.08] dark:via-white/[0.04] dark:to-white/[0.02] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.07)] dark:ring-white/[0.06]"
+              className="contact-notch relative grid w-full overflow-visible rounded-[28px] border border-[#71717a]/25 bg-gradient-to-br from-white/60 via-white/35 to-white/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.7),inset_0_-1px_0_rgba(9,9,11,0.05)] ring-1 ring-white/50 ring-inset backdrop-blur-xl backdrop-saturate-150 lg:grid-cols-12 dark:border-white/10 dark:bg-[#0f0f12]/45 dark:bg-gradient-to-br dark:from-white/[0.08] dark:via-white/[0.04] dark:to-white/[0.02] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.07)] dark:ring-white/[0.06]"
             >
               {/* glass speculars: a diagonal sheen from the top-left and a
                   soft graphite glow pooling behind the sprite column */}
@@ -213,6 +213,29 @@ export default function ContactSection() {
                 fill="none"
               >
                 <path d="M0.6 0.5A15.4 15.4 0 0 0 31.4 0.5" stroke="currentColor" strokeWidth="1" />
+              </svg>
+            </div>
+
+            {/* notch outlines for the phone break line, which meets the left
+                and right edges instead of the top and bottom ones */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 z-20 h-0 lg:hidden"
+              style={{ top: 'var(--notch-y, 100%)' }}
+            >
+              <svg
+                className="absolute -top-[22px] left-0 h-11 w-[22px] text-[#71717a]/40 dark:text-white/20"
+                viewBox="0 0 22 44"
+                fill="none"
+              >
+                <path d="M21.5 0.6A21 21 0 0 21.5 43.4" stroke="currentColor" strokeWidth="1" />
+              </svg>
+              <svg
+                className="absolute -top-[22px] right-0 h-11 w-[22px] rotate-180 text-[#71717a]/40 dark:text-white/20"
+                viewBox="0 0 22 44"
+                fill="none"
+              >
+                <path d="M21.5 0.6A21 21 0 0 21.5 43.4" stroke="currentColor" strokeWidth="1" />
               </svg>
             </div>
           </div>
