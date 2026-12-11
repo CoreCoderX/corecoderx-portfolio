@@ -342,7 +342,7 @@ export default function ContactForm({ onType }: ContactFormProps) {
     <article className="touch-pan-y relative flex flex-1 flex-col" onPointerDown={onPointerDown}>
       {/* mono header row */}
       <div className="relative z-10 flex items-center gap-3 font-[var(--font-mono)] text-[10.5px] font-medium tracking-[0.18em] text-[#71717a] uppercase dark:text-zinc-400">
-        <span>01</span>
+        <span>{String(page + 1).padStart(2, '0')}</span>
         <span aria-hidden className="h-px w-6 bg-[#71717a]/40" />
         <span aria-hidden>+</span>
         <span aria-hidden className="h-px flex-1 bg-gradient-to-r from-[#71717a]/30 to-transparent" />

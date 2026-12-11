@@ -41,13 +41,26 @@ export default function CertTriPanel({ items, onSelect }: CertTriPanelProps) {
   const { isDark } = useTheme();
 
   const n = items.length;
-  // the strip loops: slot 0 is a twin of the last certificate and the last
-  // slot a twin of the first, so 10/10 always sits next to 01/10
-  const slots = n <= 1 ? [0] : [n - 1, ...items.map((_, i) => i), 0];
+  // The strip loops with TWO twin slots on each side (n-2, n-1 … 0, 1).
+  // One twin per side is not enough: at the wrap jump the peeking
+  // neighbour on the far side would swap from empty space to a real
+  // card (or vice versa), which reads as a flicker. With two twins the
+  // neighbours visible during the wrap transition are identical before
+  // and after the jump, so the swap is truly invisible.
+  const extended = n > 2;
+  const slots =
+    n <= 1
+      ? [0]
+      : extended
+        ? [n - 2, n - 1, ...items.map((_, i) => i), 0, 1]
+        : [n - 1, ...items.map((_, i) => i), 0];
   const ns = slots.length;
+  const firstReal = extended ? 2 : 1;
+  const lastReal = firstReal + n - 1;
+  const startSlot = n > 1 ? firstReal : 0;
 
-  const [cur, setCur] = useState(() => (n > 1 ? 1 : 0));
-  const curRef = useRef(n > 1 ? 1 : 0);
+  const [cur, setCur] = useState(() => startSlot);
+  const curRef = useRef(startSlot);
   const [width, setWidth] = useState(0);
   const [narrow, setNarrow] = useState(false);
   const [instant, setInstant] = useState(true);
@@ -73,6 +86,11 @@ export default function CertTriPanel({ items, onSelect }: CertTriPanelProps) {
   // centre the current slot in the viewport, then follow the pointer
   const offset = width / 2 - ((S + cur * (C + G) + C / 2) / 100) * width;
   const dur = reduce ? 0 : DUR;
+  // During an instant loop jump every per-card transition (picture
+  // slide, story clip, scrim/title fades) must also be off — otherwise
+  // cards whose neighbour-offset changes across the jump visibly morph
+  // for another 560ms after the track has already landed.
+  const cardDur = instant ? 0 : dur;
 
   /* ---- measure the viewport, then enable transitions ------------------ */
   useEffect(() => {
@@ -146,11 +164,12 @@ export default function CertTriPanel({ items, onSelect }: CertTriPanelProps) {
 
     // If we landed on one of the edge twins, quietly swap to its real
     // counterpart once the slide finishes — the loop never shows a seam.
-    if (next === 0 || next === ns - 1) {
+    if (next < firstReal || next > lastReal) {
+      const real = next < firstReal ? next + n : next - n;
       jumpTimer.current = window.setTimeout(
         () => {
           if (curRef.current !== next) return;
-          jumpTo(next === 0 ? ns - 2 : 1);
+          jumpTo(real);
         },
         dur + 90,
       );
@@ -333,7 +352,7 @@ export default function CertTriPanel({ items, onSelect }: CertTriPanelProps) {
                             width: 'var(--cw)',
                             height: '44%',
                             clipPath: `inset(0 calc(100% - ${on ? '100%' : o < 0 ? '0px' : '8px'}) 0 0)`,
-                            transition: `clip-path ${dur}ms ${EASE}`,
+                            transition: `clip-path ${cardDur}ms ${EASE}`,
                           }
                         : {
                             left: 0,
@@ -341,7 +360,7 @@ export default function CertTriPanel({ items, onSelect }: CertTriPanelProps) {
                             height: '100%',
                             width: 'calc(var(--cw) * 0.4)',
                             clipPath: `inset(0 calc(100% - ${on ? 'calc(var(--cw) * 0.4)' : o < 0 ? '0px' : '8px'}) 0 0)`,
-                            transition: `clip-path ${dur}ms ${EASE}`,
+                            transition: `clip-path ${cardDur}ms ${EASE}`,
                           };
                       return (
                         <div data-cert-story className={`absolute ${flow}`} style={box}>
@@ -436,7 +455,7 @@ export default function CertTriPanel({ items, onSelect }: CertTriPanelProps) {
                         right: o > 0 ? 0 : 8,
                         left: on && !narrow ? 'calc(var(--cw) * 0.4)' : o < 0 ? 0 : 8,
                         bottom: on && narrow ? '44%' : 8,
-                        transition: `left ${dur}ms ${EASE}, right ${dur}ms ${EASE}, bottom ${dur}ms ${EASE}`,
+                        transition: `left ${cardDur}ms ${EASE}, right ${cardDur}ms ${EASE}, bottom ${cardDur}ms ${EASE}`,
                       }}
                     >
                       <img
@@ -455,14 +474,14 @@ export default function CertTriPanel({ items, onSelect }: CertTriPanelProps) {
                             ? 'linear-gradient(180deg, rgba(9,9,11,0) 45%, rgba(9,9,11,0.88) 100%)'
                             : 'linear-gradient(180deg, rgba(255,255,255,0) 45%, rgba(255,255,255,0.88) 100%)',
                           opacity: on ? 0 : 1,
-                          transition: `opacity ${dur * 0.6}ms ease`,
+                          transition: `opacity ${cardDur * 0.6}ms ease`,
                         }}
                       />
                       <div
                         className="pointer-events-none absolute right-0 bottom-0 left-0 p-4 text-[#3f3f46] dark:text-zinc-100"
                         style={{
                           opacity: on || narrow ? 0 : 1,
-                          transition: `opacity ${on ? 200 : 700}ms ease ${on ? 0 : dur * 0.55}ms`,
+                          transition: `opacity ${instant ? 0 : on ? 200 : 700}ms ease ${on ? 0 : cardDur * 0.55}ms`,
                         }}
                       >
                         <div className="font-[var(--font-mono)] text-[10px] font-medium tracking-[0.2em] opacity-80">

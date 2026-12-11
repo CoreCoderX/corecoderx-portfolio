@@ -112,8 +112,9 @@ export default function ContactSection() {
               <h3 className="font-[var(--font-display)] text-[clamp(28px,2.6vw,38px)] leading-[1.05] font-bold tracking-[-0.03em] text-[#3f3f46] dark:text-zinc-100">
                 Let&rsquo;s connect.
               </h3>
-              <p className="mx-auto mt-3.5 max-w-[36ch] text-sm leading-relaxed text-[#71717a] sm:text-[15px] dark:text-zinc-400">
-                A short introduction or a project worth discussing? I&rsquo;m listening.
+              <p className="mx-auto mt-3.5 max-w-[40ch] text-sm leading-relaxed text-[#71717a] sm:text-[15px] dark:text-zinc-400">
+                A short introduction or a project worth discussing? I&rsquo;m listening. Have
+                an idea you&rsquo;ve been wanting to share? I&rsquo;d love to hear it.
               </p>
               <ul className="mt-6 flex flex-wrap items-center justify-center gap-1">
                 {LINKS.map((l) => (

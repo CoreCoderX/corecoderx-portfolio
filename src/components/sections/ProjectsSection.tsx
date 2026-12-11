@@ -297,7 +297,7 @@ export default function ProjectsSection() {
             {PROJECTS.map((project, i) => (
               <div
                 key={project.id}
-                className="absolute inset-x-5 top-[31%] flex justify-center sm:inset-x-8 sm:top-[32%] md:inset-x-10 lg:inset-x-12 lg:top-[33%] xl:inset-x-16 2xl:inset-x-24"
+                className="absolute inset-x-5 top-[17%] flex justify-center sm:inset-x-8 sm:top-[18%] md:inset-x-10 lg:inset-x-12 lg:top-[19%] xl:inset-x-16 2xl:inset-x-24"
               >
                 <div
                   ref={(el) => {
