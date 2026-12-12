@@ -52,9 +52,9 @@ export const PROFILE = {
     bandLogo: '/assets/band-logo.png',
     idCard: {
       frontLight: '/assets/id-front-light.png',
-      backLight: '/assets/id-back-light.png?v=2',
+      backLight: '/assets/id-back-light.png?v=3',
       frontDark: '/assets/id-front-dark.png',
-      backDark: '/assets/id-back-dark.png?v=2',
+      backDark: '/assets/id-back-dark.png?v=3',
       strapLight: '/assets/strap-light.png?v=2',
       strapDark: '/assets/strap-dark.png?v=2',
     },
