@@ -10,7 +10,7 @@
   "vars": {
     // Approved browser origins (exact scheme+host, no trailing slash).
     // FRONTEND_ORIGIN is the production site; DEVELOPMENT_ORIGIN is local dev.
-    "FRONTEND_ORIGIN": "https://your-domain.com",
+    "FRONTEND_ORIGIN": "https://sivaprakash-ccx.vercel.app",
     "DEVELOPMENT_ORIGIN": "http://localhost:5173"
   },
 
