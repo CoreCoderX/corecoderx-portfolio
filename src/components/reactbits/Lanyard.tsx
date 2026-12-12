@@ -42,6 +42,8 @@ export interface LanyardProps {
   intro?: boolean;
   className?: string;
   style?: CSSProperties;
+  /** Fires once after the first frame is rendered. */
+  onReady?: () => void;
 }
 
 interface Settings {
@@ -896,9 +898,12 @@ const Lanyard = ({
   interactive = true,
   intro = true,
   className = '',
-  style
+  style,
+  onReady
 }: LanyardProps) => {
   const containerRef = useRef<HTMLDivElement>(null);
+  const onReadyRef = useRef(onReady);
+  onReadyRef.current = onReady;
   const settingsRef = useRef<Settings | null>(null);
   const applyRef = useRef<(() => void) | null>(null);
 
@@ -1050,6 +1055,8 @@ const Lanyard = ({
     let strapScale = STRAP_WIDTH;
     let tileRatio = 2;
     let raf = 0;
+    let readyFired = false;
+    let framesRendered = 0;
     let last = performance.now();
     let time = 0;
     let visible = true;
@@ -1334,6 +1341,14 @@ const Lanyard = ({
         placeHanging(sim, layout, false);
       }
       render();
+      framesRendered += 1;
+      // Fire after a few real frames, not the first: texture upload and
+      // shader-compile hitches land on frames 2-3 on mobile GPUs, and the
+      // loader must not lift into the middle of them.
+      if (!readyFired && framesRendered >= 3) {
+        readyFired = true;
+        onReadyRef.current?.();
+      }
       const resting = sim.calm > 1.2 && !sim.grab && current.breeze === 0;
       if (visible && !resting) raf = requestAnimationFrame(tick);
     };
@@ -1440,7 +1455,10 @@ const Lanyard = ({
     const resize = () => {
       view.width = Math.max(1, container.clientWidth);
       view.height = Math.max(1, container.clientHeight);
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 3));
+      // Cap pixel ratio: 3x on a phone quadruples fragment cost for no
+      // visible gain at badge size; 1.5x mobile / 2x desktop is plenty.
+      const dprCap = window.innerWidth < 1024 ? 1.5 : 2;
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprCap));
       renderer.setSize(view.width, view.height, false);
       apply();
       render();

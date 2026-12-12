@@ -15,7 +15,7 @@ import { PROFILE, SHARD_BACKDROP, type SocialLink } from '../../data/profile';
 /* Contact — "Let's connect."                                          */
 /*                                                                     */
 /* Centered title alone (same as Certifications), then ONE contained   */
-/* glass panel shaped like a ticket: a perforated break line — a       */
+/* solid panel shaped like a ticket: a perforated break line — a       */
 /* column of "+" marks (the same motif as the AeroShards field) with   */
 /* semicircular notches biting the panel's top and bottom edges —      */
 /* separates the sprite/copy column from the form. On mobile the       */
@@ -68,6 +68,7 @@ export default function ContactSection() {
         className="pointer-events-none absolute inset-0 z-[1] bg-gradient-to-b from-white/20 via-transparent to-white/20 dark:from-[#09090b]/20 dark:via-transparent dark:to-[#09090b]/20"
       />
 
+
       <div className="relative z-10 mx-auto w-full max-w-[1440px] px-5 py-[10vh] sm:px-8 lg:px-12 lg:py-[11vh] xl:px-16 2xl:px-24">
         {/* header — centered title alone, matching Certifications */}
         <header className="mx-auto w-full max-w-[1760px] text-center">
@@ -78,24 +79,8 @@ export default function ContactSection() {
             separated by the perforated "+" break line */}
         <Reveal className="mt-10 lg:mt-12">
           <div className="relative mx-auto w-full max-w-[1240px] rounded-[28px] shadow-[0_40px_90px_-32px_rgba(9,9,11,0.28)] dark:shadow-[0_40px_90px_-32px_rgba(0,0,0,0.85)]">
-            <div
-              className="contact-notch relative grid w-full overflow-visible rounded-[28px] border border-[#71717a]/25 bg-gradient-to-br from-white/74 via-white/55 to-white/38 shadow-[inset_0_1px_0_rgba(255,255,255,0.7),inset_0_-1px_0_rgba(9,9,11,0.05)] ring-1 ring-white/40 ring-inset backdrop-blur-md backdrop-saturate-125 lg:grid-cols-12 dark:border-white/10 dark:bg-[#0f0f12]/62 dark:bg-gradient-to-br dark:from-white/[0.06] dark:via-white/[0.035] dark:to-white/[0.02] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.07)] dark:ring-white/[0.06]"
-            >
-              {/* glass speculars: a diagonal sheen from the top-left and a
-                  soft graphite glow pooling behind the sprite column */}
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 z-0 bg-gradient-to-br from-white/10 via-transparent to-transparent dark:from-white/[0.03]"
-              />
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 z-0"
-                style={{
-                  backgroundImage: isDark
-                    ? 'radial-gradient(560px 300px at 18% 0%, rgba(255,255,255,0.05), transparent 70%), radial-gradient(700px 380px at 100% 100%, rgba(0,0,0,0.35), transparent 70%)'
-                    : 'radial-gradient(560px 300px at 18% 0%, rgba(113,113,122,0.08), transparent 70%), radial-gradient(700px 380px at 100% 100%, rgba(9,9,11,0.05), transparent 70%)',
-                }}
-              />
+            <div className="contact-notch relative grid w-full overflow-visible rounded-[28px] border border-[#71717a]/25 bg-white lg:grid-cols-12 dark:border-white/10 dark:bg-[#101013]">
+              {/* plain solid panel — no glass, no sheen overlays */}
 
               {/* perforated break line (desktop only): a column of "+"
                   marks — the AeroShards motif. The top/bottom ends are

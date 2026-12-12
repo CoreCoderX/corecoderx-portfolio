@@ -29,6 +29,17 @@ export default function Hero() {
   const [bgFailed, setBgFailed] = useState(false);
   const reducedMotion = usePrefersReducedMotion();
   const [entered, setEntered] = useState(false);
+  // AeroShards + Lanyard mount immediately (behind the loader) and report
+  // their first rendered frame via onReady; App holds the loader until
+  // both have really drawn, so nothing compiles/pops after the reveal.
+  const markPart = (part: string) =>
+    window.dispatchEvent(new CustomEvent('ccx:part-ready', { detail: part }));
+  // Badge mounts only after the shard field's first frame (or at once on
+  // mobile, where shards never mount) — spreading the two heavy inits out
+  // keeps the loader's own animation from stalling on one long task.
+  const [shardsReady, setShardsReady] = useState(
+    () => typeof window !== 'undefined' && window.innerWidth < 1024,
+  );
 
   // Browser zoom multiplies devicePixelRatio (device pixels per CSS pixel),
   // so the ratio against the value we loaded with *is* the zoom level. The
@@ -51,11 +62,35 @@ export default function Hero() {
 
   useEffect(() => {
     if (reducedMotion) return;
-    let frame = requestAnimationFrame(() => {
-      frame = requestAnimationFrame(() => setEntered(true));
-    });
-    return () => cancelAnimationFrame(frame);
+    // Loader already skipped (repeat visit this session): enter at once.
+    if (!document.getElementById('ccx-loader')) {
+      let frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(() => {
+          setEntered(true);
+        });
+      });
+      return () => cancelAnimationFrame(frame);
+    }
+    const onReady = () => {
+      setEntered(true);
+    };
+    window.addEventListener('ccx:ready', onReady);
+    // failsafe if the loader event somehow never fires
+    const t = window.setTimeout(onReady, 4500);
+    return () => {
+      window.removeEventListener('ccx:ready', onReady);
+      window.clearTimeout(t);
+    };
   }, [reducedMotion]);
+
+  // AeroShards intentionally does not mount below desktop (no WebGPU
+  // background on phones/tablets) — signal its loader part immediately
+  // so the loader never waits on a canvas that will never exist.
+  useEffect(() => {
+    if (!isDesktop) {
+      window.dispatchEvent(new CustomEvent('ccx:part-ready', { detail: 'shards' }));
+    }
+  }, [isDesktop]);
 
   const shown = entered || reducedMotion;
   const enter = (base: string, delay = 0) => ({
@@ -76,7 +111,7 @@ export default function Hero() {
       className="relative flex min-h-[100svh] w-full flex-col overflow-hidden bg-white text-[#3f3f46] transition-colors duration-300 dark:bg-[#09090b] dark:text-zinc-100"
     >
       {/* Layer 1: React Bits AeroShards Background (Graphite Preset, Left Placement) */}
-      {!bgFailed && (
+      {!bgFailed && isDesktop && (
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 z-0 opacity-90 dark:opacity-100"
@@ -85,7 +120,15 @@ export default function Hero() {
             {...SHARD_BACKDROP}
             placement="left"
             lightMode={!isDark}
-            onError={() => setBgFailed(true)}
+            onError={() => {
+              setBgFailed(true);
+              markPart('shards');
+              setShardsReady(true);
+            }}
+            onReady={() => {
+              markPart('shards');
+              setShardsReady(true);
+            }}
           />
         </div>
       )}
@@ -97,7 +140,7 @@ export default function Hero() {
       />
 
       {/* Layer 2 (Desktop): Full-bleed Interactive 3D Lanyard anchored to the right */}
-      {isDesktop && (
+      {isDesktop && shardsReady && (
         <div className="absolute inset-0 z-10">
           <Lanyard
             frontImage={frontImage}
@@ -119,6 +162,7 @@ export default function Hero() {
             breeze={0.45}
             interactive
             intro
+            onReady={() => markPart('lanyard')}
           />
         </div>
       )}
@@ -240,6 +284,7 @@ export default function Hero() {
             )}
           >
             <div className="h-[480px] w-full sm:h-[540px]">
+              {shardsReady && (
               <Lanyard
                 frontImage={frontImage}
                 backImage={backImage}
@@ -260,7 +305,9 @@ export default function Hero() {
                 breeze={0.45}
                 interactive
                 intro
+                onReady={() => markPart('lanyard')}
               />
+              )}
             </div>
 
             <div className="mt-1 inline-flex items-center gap-1.5 font-[var(--font-mono)] text-[11px] tracking-wide text-[#71717a] dark:text-zinc-500">

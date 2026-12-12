@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { X, ChevronLeft, ChevronRight } from 'lucide-react';
 import SectionHeading from './SectionHeading';
+import Reveal from './Reveal';
 import CertTriPanel from '../certifications/CertTriPanel';
 import { CERTIFICATES } from '../../data/certifications';
 import AeroShards from '../reactbits/AeroShards';
@@ -95,14 +96,16 @@ export default function CertificationsSection() {
         {/* header — centered, like the other section titles */}
         <header className="mx-auto w-full max-w-[1760px] px-5 text-center sm:px-8">
           <SectionHeading title="Certifications" centered />
-          <p className="mx-auto mt-5 max-w-[52ch] text-[15px] leading-[1.6] text-[#71717a] sm:text-base dark:text-zinc-400">
-            Somewhere between the hackathon coffee and the workshop handouts, these happened.
-            Ten sheets of very official paper — click any one to read the fine print.
-          </p>
+          <Reveal delay={90}>
+            <p className="mx-auto mt-5 max-w-[52ch] text-[15px] leading-[1.6] text-[#71717a] sm:text-base dark:text-zinc-400">
+              Somewhere between the hackathon coffee and the workshop handouts, these happened.
+              Ten sheets of very official paper — click any one to read the fine print.
+            </p>
+          </Reveal>
         </header>
 
         {/* the tri-panel slider */}
-        <div className="mt-10 sm:mt-12">
+        <Reveal delay={160} className="mt-10 sm:mt-12">
           <CertTriPanel
             items={CERTIFICATES.map((c) => ({
               image: c.src,
@@ -113,7 +116,7 @@ export default function CertificationsSection() {
             }))}
             onSelect={openViewer}
           />
-        </div>
+        </Reveal>
       </div>
 
       <Viewer

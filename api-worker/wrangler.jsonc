@@ -1,0 +1,32 @@
+{
+  // Portfolio contact API — deployed independently of the Vercel frontend.
+  // Secrets (API keys, bot token, chat id) are set with `wrangler secret put`,
+  // never committed here. Plain variables that are safe to version live below.
+  "name": "portfolio-contact-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-06-01",
+  "workers_dev": true,
+
+  "vars": {
+    // Approved browser origins (exact scheme+host, no trailing slash).
+    // FRONTEND_ORIGIN is the production site; DEVELOPMENT_ORIGIN is local dev.
+    "FRONTEND_ORIGIN": "https://your-domain.com",
+    "DEVELOPMENT_ORIGIN": "http://localhost:5173"
+  },
+
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "LIMITER",
+        "class_name": "ContactLimiter"
+      }
+    ]
+  },
+
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["ContactLimiter"]
+    }
+  ]
+}

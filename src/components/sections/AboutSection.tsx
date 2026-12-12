@@ -43,7 +43,7 @@ export default function AboutSection() {
             <SectionHeading title="About Me" />
 
             <Reveal>
-              <div className="mt-6 max-w-xl space-y-4 text-center text-sm leading-relaxed text-[#71717a] sm:text-base dark:text-zinc-400">
+              <div className="mt-6 max-w-xl space-y-4 text-center text-sm leading-relaxed text-[#71717a] max-lg:[text-wrap:balance] sm:text-base lg:text-left dark:text-zinc-400">
                 {ABOUT_PARAGRAPHS.map((paragraph) => (
                   <p key={paragraph.slice(0, 24)}>{paragraph}</p>
                 ))}

@@ -1,5 +1,7 @@
+import { useEffect, useRef, useState } from 'react';
 import TechText from '../reactbits/TechText';
 import useIsDesktop from '../../hooks/useIsDesktop';
+import usePrefersReducedMotion from '../../hooks/usePrefersReducedMotion';
 import { useTheme } from '../../context/ThemeContext';
 import { GRAPHITE_COLORS } from '../../data/profile';
 
@@ -25,9 +27,31 @@ export default function SectionHeading({
 }: SectionHeadingProps) {
   const { isDark } = useTheme();
   const isDesktop = useIsDesktop(1024);
+  const reducedMotion = usePrefersReducedMotion();
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  const [inView, setInView] = useState(reducedMotion);
+
+  // Mount the TechText only when the heading first scrolls into view, so
+  // its metrics intro plays for the reader instead of unseen at page load.
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el || reducedMotion) return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setInView(true);
+          io.disconnect();
+        }
+      },
+      { threshold: 0.25, rootMargin: '0px 0px -6% 0px' },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [reducedMotion]);
 
   return (
     <div
+      ref={wrapRef}
       className={`flex w-full flex-col items-center text-center ${
         centered ? '' : 'lg:items-start lg:text-left'
       } ${className}`}
@@ -40,7 +64,8 @@ export default function SectionHeading({
 
       <h2 className="sr-only">{title}</h2>
 
-      <div className="w-full">
+      <div className="h-[84px] w-full sm:h-[102px] lg:h-[126px]">
+        {inView && (
         <TechText
           text={title}
           fontFamily="Space Grotesk, Inter, system-ui, sans-serif"
@@ -69,6 +94,7 @@ export default function SectionHeading({
           inset={2}
           className="h-[84px] sm:h-[102px] lg:h-[126px]"
         />
+        )}
       </div>
     </div>
   );

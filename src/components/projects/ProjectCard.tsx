@@ -12,7 +12,7 @@ interface ProjectCardProps {
  */
 export default function ProjectCard({ project }: ProjectCardProps) {
   return (
-    <article className="relative flex min-h-[clamp(460px,62vh,660px)] w-full flex-col overflow-hidden rounded-2xl border border-[#71717a]/25 bg-white/96 p-6 shadow-sm backdrop-blur-md sm:p-8 lg:p-10 dark:border-[#71717a]/30 dark:bg-[#09090b]/96">
+    <article className="relative flex min-h-[clamp(460px,62vh,660px)] w-full flex-col overflow-hidden rounded-2xl border border-[#71717a]/25 bg-white/96 p-6 shadow-sm backdrop-blur-md transition-[transform,box-shadow] duration-300 hover:-translate-y-1 hover:shadow-lg sm:p-8 lg:p-10 dark:border-[#71717a]/30 dark:bg-[#09090b]/96">
       {/* ghost index watermark */}
       <span
         aria-hidden="true"

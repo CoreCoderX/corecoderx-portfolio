@@ -1,0 +1,7 @@
+# Copy to .dev.vars for LOCAL `wrangler dev` only (git-ignored).
+# Production values are set as Worker secrets — see README.md.
+TELEGRAM_BOT_TOKEN=
+TELEGRAM_CHAT_ID=
+# Optional endpoint override for testing against a mock Telegram server.
+# Leave unset in production.
+# TELEGRAM_API_BASE=https://api.telegram.org

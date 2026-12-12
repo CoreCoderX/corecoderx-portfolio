@@ -40,6 +40,8 @@ export interface TechTextProps {
   letterSpacing?: number;
   color?: string;
   accentColor?: string;
+  /** Colour for the dashed hover/reveal outline; defaults to `color`. */
+  dashColor?: string;
   align?: 'left' | 'center' | 'right';
   reach?: number;
   softness?: number;
@@ -105,6 +107,7 @@ const TechText = ({
   letterSpacing = -0.05,
   color = 'currentColor',
   accentColor = 'currentColor',
+  dashColor = '',
   align = 'center',
   reach = 200,
   softness = 0.7,
@@ -142,6 +145,7 @@ const TechText = ({
       letterSpacing,
       color,
       accentColor,
+      dashColor: dashColor || color,
       align,
       reach,
       softness,
@@ -221,7 +225,7 @@ const TechText = ({
     const palette = (s: Settings) => {
       const current = getComputedStyle(container).color || '#000000';
       const pick = (value: string) => (!value || INHERIT.test(String(value).trim()) ? current : value);
-      return { ink: pick(s.color), accent: pick(s.accentColor) };
+      return { ink: pick(s.color), accent: pick(s.accentColor), dash: pick(s.dashColor || s.color) };
     };
 
     const setFont = (target: CanvasRenderingContext2D, s: Settings, size: number) => {
@@ -264,7 +268,7 @@ const TechText = ({
       return { image, left, top };
     };
 
-    const ensureLayout = (s: Settings, ink: string): Word => {
+    const ensureLayout = (s: Settings, ink: string, dash: string): Word => {
       const key = [
         s.text,
         family(s),
@@ -273,6 +277,7 @@ const TechText = ({
         s.letterSpacing,
         s.align,
         ink,
+        dash,
         s.dashLength,
         s.dashGap,
         s.strokeWidth,
@@ -370,7 +375,7 @@ const TechText = ({
           assembled: 0,
           index: i,
           fill: sprite(s, next, base, false, ink),
-          dashes: sprite(s, next, base, true, ink)
+          dashes: sprite(s, next, base, true, dash)
         });
       });
       if (dragging >= 0 && glyphs[dragging]?.index !== previous[dragging]?.index) dragging = -1;
@@ -778,8 +783,8 @@ const TechText = ({
       }
       const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
       last = now;
-      const { ink, accent } = palette(s);
-      const view = ensureLayout(s, ink);
+      const { ink, accent, dash } = palette(s);
+      const view = ensureLayout(s, ink, dash);
       const damping = 2 * Math.sqrt(SPRING) * (1 - clamp01(s.bounce) * 0.96);
 
       if (s.intro !== introKind) {

@@ -870,11 +870,17 @@ function __OriginkitBase_MarbleSprite({
           dy: -(pointer.v * cssH - cy) / radius,
         };
       }
-      // a focused field takes precedence over the cursor: the sprite
-      // watches what you're typing in. One layout read per frame only
-      // while a field is focused, so the gaze tracks scroll and paging.
+      // A focused field is watched only while the pointer is idle: on
+      // touch devices the finger is the cursor, so recent touch movement
+      // wins and the eyes track it; roughly 1.5s after the last touch
+      // the gaze settles back onto the field being typed in. (Pinning
+      // the gaze to the field unconditionally left mobile eyes stuck
+      // staring down.) One layout read per frame only while a field is
+      // focused and idle, so the gaze tracks scroll and paging.
+      const pointerIdle = now - pointer.lastMove > 1500;
       if (
         !still &&
+        pointerIdle &&
         p.lookAt &&
         Number.isFinite(p.lookAt.x) &&
         Number.isFinite(p.lookAt.y)

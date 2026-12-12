@@ -75,6 +75,25 @@ export default function JourneyTimeline() {
   const [activeIndex, setActiveIndex] = useState(0);
   const [started, setStarted] = useState(false);
   const [bgFailed, setBgFailed] = useState(false);
+  // Mount the heading TechText only when it first scrolls into view, so
+  // its metrics intro plays for the reader instead of unseen at load.
+  const headingRef = useRef<HTMLDivElement | null>(null);
+  const [headingInView, setHeadingInView] = useState(reducedMotion);
+  useEffect(() => {
+    const el = headingRef.current;
+    if (!el || reducedMotion) return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setHeadingInView(true);
+          io.disconnect();
+        }
+      },
+      { threshold: 0.25, rootMargin: '0px 0px -6% 0px' },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [reducedMotion]);
   // Expertise takes over after the buffer pass: the title rises and lands,
   // then lifts away as the semicircular dial assembles at the bottom.
   const [expertise, setExpertise] = useState({ on: false, cat: -1, entrance: 0, content: 0 });
@@ -83,12 +102,23 @@ export default function JourneyTimeline() {
   useEffect(() => {
     let raf = 0;
     let catState = -1;
+    let snapTimer = 0;
+    let snapping = false;
+
+    /* Stable progress denominator: the stage's own height (a fixed
+       viewport unit), NOT window.innerHeight — mobile browser bars
+       showing/hiding change innerHeight mid-scroll, which made the
+       dial's sensitivity jump around between gestures. */
+    const stageTotal = (track: HTMLDivElement) => {
+      const stageH = stageRef.current?.clientHeight || window.innerHeight;
+      return track.getBoundingClientRect().height - stageH;
+    };
 
     const update = () => {
       const track = trackRef.current;
       if (!track) return;
       const rect = track.getBoundingClientRect();
-      const total = rect.height - window.innerHeight;
+      const total = stageTotal(track);
       const p = total > 0 ? Math.min(1, Math.max(0, -rect.top / total)) : 0;
       progressRef.current = p;
 
@@ -135,20 +165,67 @@ export default function JourneyTimeline() {
       );
     };
 
+    /* Detent snap: when scrolling stops inside the dial zone, settle
+       onto the current category's centre. Momentum overshoot that
+       carried into the hysteresis margin (but not past it) gets pulled
+       back to the detent it came from instead of resting between
+       stops — the dial's resting position is the same every time. */
+    const snapToDetent = () => {
+      if (snapping || catState < 0) return;
+      const track = trackRef.current;
+      if (!track) return;
+      const total = stageTotal(track);
+      if (total <= 0) return;
+      const p = Math.min(1, Math.max(0, -track.getBoundingClientRect().top / total));
+      if (p <= EXPERTISE_CAT_START) return;
+      // Past the last detent the reader is heading for the next section —
+      // never snap them back into the dial; exiting stays one flick away.
+      if (p > EXPERTISE_CAT_START + EXPERTISE_CAT_SPAN - 0.005) return;
+      const targetProgress =
+        EXPERTISE_CAT_START + ((catState + 0.5) / EXPERTISE_CAT_STEPS) * EXPERTISE_CAT_SPAN;
+      const delta = (targetProgress - p) * total;
+      if (Math.abs(delta) < 3) return;
+      snapping = true;
+      window.scrollTo({
+        top: window.scrollY + delta,
+        behavior: reducedMotion ? 'auto' : 'smooth',
+      });
+      window.setTimeout(() => {
+        snapping = false;
+      }, 650);
+    };
+
     const onScroll = () => {
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(update);
+      window.clearTimeout(snapTimer);
+      snapTimer = window.setTimeout(snapToDetent, 130);
+    };
+
+    const cancelSnap = () => {
+      window.clearTimeout(snapTimer);
+      if (snapping) {
+        // Halt the in-flight snap animation immediately so the user's
+        // next scroll responds at once instead of fighting it.
+        snapping = false;
+        window.scrollTo({ top: window.scrollY, behavior: 'auto' });
+      }
     };
 
     update();
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onScroll);
+    window.addEventListener('wheel', cancelSnap, { passive: true });
+    window.addEventListener('touchstart', cancelSnap, { passive: true });
     return () => {
       cancelAnimationFrame(raf);
+      window.clearTimeout(snapTimer);
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onScroll);
+      window.removeEventListener('wheel', cancelSnap);
+      window.removeEventListener('touchstart', cancelSnap);
     };
-  }, []);
+  }, [reducedMotion]);
 
   const scrollToExpertiseCategory = (index: number) => {
     const track = trackRef.current;
@@ -156,7 +233,8 @@ export default function JourneyTimeline() {
 
     const rect = track.getBoundingClientRect();
     const trackTop = window.scrollY + rect.top;
-    const total = rect.height - window.innerHeight;
+    const stageH = stageRef.current?.clientHeight || window.innerHeight;
+    const total = rect.height - stageH;
     const targetProgress =
       EXPERTISE_CAT_START + ((index + 0.5) / EXPERTISE_CAT_STEPS) * EXPERTISE_CAT_SPAN;
 
@@ -285,7 +363,8 @@ export default function JourneyTimeline() {
       {/* ---------- Heading ---------- */}
       <div className="mx-auto w-full px-5 pt-20 pb-12 sm:px-8 md:px-10 lg:px-12 lg:pt-24 lg:pb-16 xl:px-16 2xl:px-24">
         <div className="flex flex-col items-center gap-10 text-center lg:flex-row lg:items-center lg:justify-between lg:gap-12 lg:text-left">
-          <div className="min-w-0 w-full lg:w-[580px]">
+          <div ref={headingRef} className="h-[96px] w-full min-w-0 sm:h-[116px] lg:h-[140px] lg:w-[580px]">
+            {headingInView && (
             <TechText
               text="The Journey"
               fontFamily="Space Grotesk, Inter, system-ui, sans-serif"
@@ -314,6 +393,7 @@ export default function JourneyTimeline() {
               inset={2}
               className="h-[96px] sm:h-[116px] lg:h-[140px]"
             />
+            )}
           </div>
 
           <div className="shrink-0">
