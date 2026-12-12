@@ -43,7 +43,7 @@ export default function AboutSection() {
             <SectionHeading title="About Me" />
 
             <Reveal>
-              <div className="mt-6 max-w-xl space-y-4 text-center text-sm leading-relaxed text-[#71717a] max-lg:[text-wrap:balance] sm:text-base lg:text-left dark:text-zinc-400">
+              <div className="mx-auto mt-6 max-w-xl space-y-4 text-center text-sm leading-relaxed text-[#71717a] sm:text-base lg:mx-0 lg:text-left dark:text-zinc-400">
                 {ABOUT_PARAGRAPHS.map((paragraph) => (
                   <p key={paragraph.slice(0, 24)}>{paragraph}</p>
                 ))}
@@ -51,11 +51,11 @@ export default function AboutSection() {
             </Reveal>
 
             <Reveal delay={90}>
-              <dl className="mt-9 grid max-w-xl grid-cols-2 gap-x-8 gap-y-5 sm:grid-cols-4">
+              <dl className="mx-auto mt-9 grid max-w-xl grid-cols-2 gap-x-8 gap-y-5 sm:grid-cols-4 lg:mx-0">
                 {ABOUT_FACTS.map((fact) => (
                   <div
                     key={fact.label}
-                    className="border-t border-[#71717a]/20 pt-3 dark:border-[#71717a]/20"
+                    className="border-t border-[#71717a]/20 pt-3 text-center lg:text-left dark:border-[#71717a]/20"
                   >
                     <dt className="font-[var(--font-mono)] text-[10px] font-medium tracking-[0.2em] text-[#71717a] uppercase dark:text-zinc-500">
                       {fact.label}

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type CSSProperties } from 'react';
 import { draw, frame, init, sampler, storage, surface, target, uniforms } from 'vgpu';
+import useIsDesktop from '../../hooks/useIsDesktop';
 
 export interface AeroShardsProps {
   shardColor?: string;
@@ -1060,6 +1061,11 @@ export default function AeroShards({
   onReady
 }: AeroShardsProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  // Hard gate: never mount the WebGPU shard field below desktop width.
+  // Every section mounts an instance, and several simultaneous WebGPU
+  // contexts are what made phones/tablets lag in production — so the
+  // decision lives here, centrally, not per-section.
+  const isDesktop = useIsDesktop(1024);
   const onErrorRef = useRef(onError);
   onErrorRef.current = onError;
   const onReadyRef = useRef(onReady);
@@ -1097,6 +1103,7 @@ export default function AeroShards({
   settingsRef.current = settings;
 
   useEffect(() => {
+    if (!isDesktop) return undefined;
     const container = containerRef.current;
     if (!container) return undefined;
     const canvas = document.createElement('canvas');
@@ -2308,7 +2315,8 @@ export default function AeroShards({
       gpu?.dispose();
       canvas.remove();
     };
-  }, []);
+  }, [isDesktop]);
 
+  if (!isDesktop) return null;
   return <div ref={containerRef} className={[ROOT, className].filter(Boolean).join(' ')} style={style} />;
 }
