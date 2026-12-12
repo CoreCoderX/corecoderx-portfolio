@@ -64,7 +64,9 @@ export default function TearTicket({
   const [pull, setPull] = useState(0);
   const [dragging, setDragging] = useState(false);
   const ticketRef = useRef<HTMLDivElement | null>(null);
-  const drag = useRef<{ id: number; startY: number } | null>(null);
+  const drag = useRef<{ id: number; startX: number; startY: number } | null>(null);
+  /** Which side the peel started from: -1 left, +1 right. */
+  const [side, setSide] = useState(-1);
 
   const onRootMove = (e: PointerEvent<HTMLDivElement>) => {
     if (reducedMotion || e.pointerType !== 'mouse' || !ticketRef.current) return;
@@ -87,7 +89,11 @@ export default function TearTicket({
 
   const onStubDown = (e: PointerEvent<HTMLDivElement>) => {
     if (torn || (e.pointerType === 'mouse' && e.button !== 0)) return;
-    drag.current = { id: e.pointerId, startY: e.clientY };
+    // Remember *where* the peel began: grabbing the left half peels the
+    // left corner up first, the right half peels the right one.
+    const rect = e.currentTarget.getBoundingClientRect();
+    setSide((e.clientX - rect.left) / Math.max(1, rect.width) < 0.5 ? -1 : 1);
+    drag.current = { id: e.pointerId, startX: e.clientX, startY: e.clientY };
     setDragging(true);
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
@@ -99,15 +105,19 @@ export default function TearTicket({
   const onStubMove = (e: PointerEvent<HTMLDivElement>) => {
     const d = drag.current;
     if (!d || d.id !== e.pointerId) return;
-    const dy = Math.min(MAX_PULL, Math.max(0, e.clientY - d.startY));
-    setPull(dy);
+    // A peel is mostly downward, but a sideways drag counts too, so the
+    // curve answers whichever way the corner is pulled.
+    const dy = e.clientY - d.startY;
+    const dx = Math.abs(e.clientX - d.startX) * 0.6;
+    setPull(Math.min(MAX_PULL, Math.max(0, Math.max(dy, dx))));
   };
 
   const onStubUp = (e: PointerEvent<HTMLDivElement>) => {
     const d = drag.current;
     if (!d || d.id !== e.pointerId) return;
     const dy = e.clientY - d.startY;
-    if (dy >= TEAR_DISTANCE) {
+    const dx = Math.abs(e.clientX - d.startX) * 0.6;
+    if (Math.max(dy, dx) >= TEAR_DISTANCE) {
       tear();
     } else {
       drag.current = null;
@@ -124,16 +134,26 @@ export default function TearTicket({
     }
   };
 
+  const peel = Math.min(1, pull / MAX_PULL);
+
   const stubStyle: CSSProperties = torn
     ? {
-        transform: 'translate(22%, 130%) rotate(16deg)',
+        // freed stub drops down and away, tilting toward the side it was
+        // peeled from — the same fall as before, only side-aware now
+        transform: `translate(${side * 22}%, 130%) rotate(${side * 16}deg)`,
         opacity: 0,
-        transition: reducedMotion ? 'none' : 'transform 720ms cubic-bezier(0.5, 0, 0.9, 0.4), opacity 500ms ease-in 220ms',
+        transition: reducedMotion
+          ? 'none'
+          : 'transform 720ms cubic-bezier(0.5, 0, 0.9, 0.4), opacity 500ms ease-in 220ms',
         pointerEvents: 'none',
       }
     : {
-        transform: `translateY(${(pull * 0.45).toFixed(2)}px) rotate(${(pull * 0.03).toFixed(3)}deg)`,
-        transition: dragging || reducedMotion ? 'none' : 'transform 320ms cubic-bezier(0.2, 0.8, 0.2, 1)',
+        // Peel downward: the grabbed corner folds away from the seam and
+        // drops, so the paper reads as coming off and falling — never
+        // flipping up over the top. The tilt pivots on the grabbed side.
+        transformOrigin: side < 0 ? '0% 0%' : '100% 0%',
+        transform: `perspective(900px) translateY(${(pull * 0.42).toFixed(2)}px) rotateX(${(pull * 0.2).toFixed(2)}deg) rotateZ(${(side * pull * 0.05).toFixed(2)}deg)`,
+        transition: dragging || reducedMotion ? 'none' : 'transform 460ms cubic-bezier(0.18, 0.85, 0.2, 1)',
       };
 
   return (
@@ -175,6 +195,26 @@ export default function TearTicket({
             className="relative flex touch-none cursor-grab items-center justify-between rounded-b-2xl bg-[#3f3f46] px-6 text-white outline-none select-none focus-visible:ring-2 focus-visible:ring-[#71717a] active:cursor-grabbing sm:px-8 dark:bg-zinc-800 dark:text-zinc-100"
             style={{ height: stubHeight, ...edgeMask('top'), ...stubStyle }}
           >
+            {/* peel shading: a dark crease where the paper leaves the seam,
+                a lit free edge where the curl catches light */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 rounded-b-2xl"
+              style={{
+                background: 'linear-gradient(to bottom, rgba(0,0,0,0.34), rgba(0,0,0,0) 46%)',
+                opacity: peel * 0.95,
+                transition: dragging ? 'none' : 'opacity 360ms ease',
+              }}
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 rounded-b-2xl"
+              style={{
+                background: 'linear-gradient(to top, rgba(255,255,255,0.26), rgba(255,255,255,0) 34%)',
+                opacity: peel,
+                transition: dragging ? 'none' : 'opacity 360ms ease',
+              }}
+            />
             {stub}
           </div>
         </div>

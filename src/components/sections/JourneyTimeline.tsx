@@ -10,9 +10,18 @@ import { GRAPHITE_COLORS } from '../../data/profile';
 import { JOURNEY } from '../../data/journey';
 import { EXPERTISE } from '../../data/expertise';
 
-const EXPERTISE_CAT_START = 0.82;
-const EXPERTISE_CAT_SPAN = 0.16;
+/* The camera reaches the Buffer Stop at 0.56 of the track (mirrors
+   TRAVEL_END in JourneyScene); the remaining 44% is the Expertise dial.
+   Each discipline detent spans 0.30/10 of the 1500vh track (~42vh of
+   scroll) — twice the travel it had before, so a flick with a little
+   extra strength no longer skips one or two categories. */
+const EXPERTISE_START = 0.56;
+const EXPERTISE_CAT_START = 0.68;
+const EXPERTISE_CAT_SPAN = 0.3;
 const EXPERTISE_CAT_STEPS = EXPERTISE.length;
+/* Extra travel past a detent boundary before the dial flips: a small
+   overshoot settles back inside the current detent instead of skipping. */
+const EXPERTISE_HYSTERESIS = 0.3;
 
 /* ------------------------------------------------------------------ */
 /* Small hooks                                                         */
@@ -73,6 +82,7 @@ export default function JourneyTimeline() {
   /* --- scroll → progress ------------------------------------------ */
   useEffect(() => {
     let raf = 0;
+    let catState = -1;
 
     const update = () => {
       const track = trackRef.current;
@@ -91,18 +101,30 @@ export default function JourneyTimeline() {
       // The wash covers the frame as the camera clears the Buffer Stop. The
       // title rises through the middle, then scrolls up as the dial appears.
       // Discipline changes begin only after the wheel has settled.
-      const entrance = Math.min(1, Math.max(0, (p - 0.68) / 0.04));
-      const content = Math.min(1, Math.max(0, (p - 0.74) / 0.06));
-      const exOn = p > 0.68;
+      const entrance = Math.min(1, Math.max(0, (p - EXPERTISE_START) / 0.04));
+      const content = Math.min(1, Math.max(0, (p - (EXPERTISE_START + 0.06)) / 0.06));
+      const exOn = p > EXPERTISE_START;
       // Discrete discipline stops: the dial holds each category and rotates
-      // only when the scroll crosses into the next detent.
-      const exCat =
+      // only when the scroll passes the detent boundary by a hysteresis
+      // margin, so momentum overshoot doesn't skip a category.
+      const rawCat =
         p > EXPERTISE_CAT_START
           ? Math.min(
               EXPERTISE_CAT_STEPS - 1,
               Math.floor(((p - EXPERTISE_CAT_START) / EXPERTISE_CAT_SPAN) * EXPERTISE_CAT_STEPS),
             )
           : -1;
+      if (rawCat === -1) {
+        catState = -1;
+      } else if (catState === -1) {
+        catState = rawCat;
+      } else {
+        const detent = EXPERTISE_CAT_SPAN / EXPERTISE_CAT_STEPS;
+        const low = EXPERTISE_CAT_START + catState * detent - detent * EXPERTISE_HYSTERESIS;
+        const high = EXPERTISE_CAT_START + (catState + 1) * detent + detent * EXPERTISE_HYSTERESIS;
+        if (p < low || p > high) catState = rawCat;
+      }
+      const exCat = catState;
       setExpertise((prev) =>
         prev.on === exOn &&
         prev.cat === exCat &&
@@ -401,7 +423,7 @@ export default function JourneyTimeline() {
                 }`}
               >
                 <div
-                  className={`pointer-events-auto w-full max-w-md rounded-xl border border-[#71717a]/25 bg-white/70 p-4 shadow-sm backdrop-blur-md transition-transform duration-500 ease-out sm:p-6 dark:border-[#71717a]/25 dark:bg-[#09090b]/60 md:p-7 ${
+                  className={`pointer-events-auto w-full max-w-md p-4 transition-transform duration-500 ease-out sm:p-6 md:p-7 ${
                     active ? 'translate-y-0' : 'translate-y-3'
                   }`}
                 >

@@ -5,7 +5,7 @@ import SectionHeading from './SectionHeading';
 import Reveal from './Reveal';
 import TearTicket from '../education/TearTicket';
 import { useTheme } from '../../context/ThemeContext';
-import { GRAPHITE_COLORS } from '../../data/profile';
+import { SHARD_BACKDROP } from '../../data/profile';
 import { EDUCATION } from '../../data/education';
 import type { EducationEntry } from '../../data/education';
 
@@ -87,21 +87,12 @@ export default function EducationSection() {
       {!bgFailed && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-0 opacity-70 dark:opacity-90"
+          className="pointer-events-none absolute inset-0 z-0 opacity-90 dark:opacity-100"
         >
           <AeroShards
-            shardColor={GRAPHITE_COLORS.primary}
-            accentColor={GRAPHITE_COLORS.secondary}
-            backgroundColor="transparent"
+            {...SHARD_BACKDROP}
             placement="left"
             lightMode={!isDark}
-            material="glass"
-            markers="plus"
-            count={340}
-            mouseInteraction
-            pulseOnClick={false}
-            holdToGather={false}
-            intro
             onError={() => setBgFailed(true)}
           />
         </div>

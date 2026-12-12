@@ -4,7 +4,7 @@ import AeroShards from '../reactbits/AeroShards';
 import Lanyard from '../reactbits/Lanyard';
 import TechText from '../reactbits/TechText';
 import { useTheme } from '../../context/ThemeContext';
-import { GRAPHITE_COLORS, PROFILE } from '../../data/profile';
+import { GRAPHITE_COLORS, PROFILE, SHARD_BACKDROP } from '../../data/profile';
 import usePrefersReducedMotion from '../../hooks/usePrefersReducedMotion';
 
 function useIsDesktop(breakpoint = 1024) {
@@ -82,17 +82,9 @@ export default function Hero() {
           className="pointer-events-none absolute inset-0 z-0 opacity-90 dark:opacity-100"
         >
           <AeroShards
-            shardColor={GRAPHITE_COLORS.primary}
-            accentColor={GRAPHITE_COLORS.secondary}
-            backgroundColor="transparent"
+            {...SHARD_BACKDROP}
             placement="left"
             lightMode={!isDark}
-            material="glass"
-            markers="plus"
-            mouseInteraction
-            pulseOnClick
-            holdToGather
-            intro
             onError={() => setBgFailed(true)}
           />
         </div>

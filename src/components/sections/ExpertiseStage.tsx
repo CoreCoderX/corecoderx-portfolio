@@ -19,7 +19,47 @@ interface ExpertiseStageProps {
   onSelect: (index: number) => void;
 }
 
-const DARK_LOGOS = new Set(['opencode', 'cline', 'expo', 'github', 'nextdotjs', 'threedotjs', 'cursor', 'express', 'vercel', 'render', 'prisma', 'rust', 'tokio', 'githubactions']);
+/**
+ * Icons whose brand logo is genuinely black/white: they must flip to white
+ * in dark mode or they vanish. Everything else keeps its own colour.
+ */
+const INK_LOGOS = new Set([
+  'opencode', 'cline', 'expo', 'github', 'nextdotjs', 'threedotjs', 'cursor',
+  'express', 'vercel', 'render', 'prisma', 'rust', 'tokio', 'onnx', 'oauth',
+  'framer', 'ghidra', 'ida',
+]);
+
+/**
+ * Monochrome brand glyphs that should carry the brand's own colour (the
+ * simple-icons source is a single black path). Tinted through a CSS mask so
+ * the original silhouette is preserved. Vite, Tailwind, MongoDB, Cloudflare,
+ * C++, Kilo Code … all read as their real logo instead of a black blob.
+ */
+const BRAND_TINT: Record<string, string> = {
+  kilocode: '#FFD700',
+  android: '#3DDC84',
+  electron: '#47848F',
+  cloudflare: '#F38020',
+  nginx: '#009639',
+  githubactions: '#2088FF',
+  vite: '#646CFF',
+  tailwindcss: '#06B6D4',
+  netlify: '#00C7B7',
+  opencv: '#5C3EE8',
+  mediapipe: '#0097A7',
+  pytorch: '#EE4C2C',
+  tensorflow: '#FF6F00',
+  yolo: '#00AEEF',
+  scikitlearn: '#F7931E',
+  huggingface: '#FFD21E',
+  mongodb: '#47A248',
+  redis: '#DC382D',
+  firebase: '#FFCA28',
+  sqlite: '#0F80CC',
+  elasticsearch: '#00BFB3',
+  gemini: '#4285F4',
+  cplusplus: '#00599C',
+};
 const clamp01 = (value: number) => Math.max(0, Math.min(1, value));
 const smoothstep = (value: number) => value * value * (3 - 2 * value);
 
@@ -149,25 +189,40 @@ export default function ExpertiseStage({
               </p>
 
               <div className="mt-5 flex flex-wrap items-center justify-center gap-2 sm:mt-6">
-                {category.icons.map((icon, index) => (
-                  <span
-                    key={icon.id}
-                    title={icon.label}
-                    className="dial-tool inline-flex min-h-8 items-center gap-2 rounded-full border border-[#71717a]/25 bg-white/70 px-3 py-1.5 text-[11px] font-medium text-[#71717a] transition-[transform,border-color,background-color,color] duration-200 hover:-translate-y-0.5 hover:border-[#71717a]/50 hover:bg-white hover:text-[#3f3f46] dark:border-[#71717a]/30 dark:bg-zinc-100/5 dark:text-zinc-400 dark:hover:border-zinc-400/60 dark:hover:bg-zinc-100/10 dark:hover:text-zinc-100"
-                    style={{ animationDelay: `${120 + index * 45}ms` }}
-                  >
-                    <img
-                      src={icon.file}
-                      alt=""
-                      aria-hidden="true"
-                      className={`h-3.5 w-3.5 flex-none object-contain ${
-                        isDark && DARK_LOGOS.has(icon.id) ? 'dial-tool__logo--light' : ''
-                      }`}
-                      onError={(event) => { event.currentTarget.style.display = 'none'; }}
-                    />
-                    <span>{icon.label}</span>
-                  </span>
-                ))}
+                {category.icons.map((icon, index) => {
+                  const tint = BRAND_TINT[icon.id];
+                  return (
+                    <span
+                      key={icon.id}
+                      title={icon.label}
+                      className="dial-tool inline-flex min-h-8 items-center gap-2 rounded-full border border-[#71717a]/25 bg-white/70 px-3 py-1.5 text-[11px] font-medium text-[#71717a] transition-[transform,border-color,background-color,color] duration-200 hover:-translate-y-0.5 hover:border-[#71717a]/50 hover:bg-white hover:text-[#3f3f46] dark:border-[#71717a]/30 dark:bg-zinc-100/5 dark:text-zinc-400 dark:hover:border-zinc-400/60 dark:hover:bg-zinc-100/10 dark:hover:text-zinc-100"
+                      style={{ animationDelay: `${120 + index * 45}ms` }}
+                    >
+                      {tint ? (
+                        <span
+                          aria-hidden="true"
+                          className="dial-tool__mask"
+                          style={{
+                            backgroundColor: tint,
+                            WebkitMaskImage: `url(${icon.file})`,
+                            maskImage: `url(${icon.file})`,
+                          }}
+                        />
+                      ) : (
+                        <img
+                          src={icon.file}
+                          alt=""
+                          aria-hidden="true"
+                          className={`h-3.5 w-3.5 flex-none object-contain ${
+                            isDark && INK_LOGOS.has(icon.id) ? 'dial-tool__logo--light' : ''
+                          }`}
+                          onError={(event) => { event.currentTarget.style.display = 'none'; }}
+                        />
+                      )}
+                      <span>{icon.label}</span>
+                    </span>
+                  );
+                })}
               </div>
             </div>
           </div>
@@ -352,6 +407,20 @@ export default function ExpertiseStage({
           line-height: 16px;
         }
         .dial-tool__logo--light { filter: brightness(0) invert(1); }
+        /* brand-tinted logo: the source glyph is a CSS mask, the brand hex is
+           the fill, so monochrome marks keep their real silhouette + colour */
+        .dial-tool__mask {
+          display: block;
+          width: 16px;
+          height: 16px;
+          flex: 0 0 16px;
+          -webkit-mask-repeat: no-repeat;
+          mask-repeat: no-repeat;
+          -webkit-mask-position: center;
+          mask-position: center;
+          -webkit-mask-size: contain;
+          mask-size: contain;
+        }
 
         .expertise-dial ::selection {
           background: rgba(113, 113, 122, 0.24);

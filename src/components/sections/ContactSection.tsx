@@ -8,7 +8,8 @@ import SocialIcon from '../icons/SocialIcon';
 import { useTheme } from '../../context/ThemeContext';
 import usePrefersReducedMotion from '../../hooks/usePrefersReducedMotion';
 import useBlockHorizontalSwipe from '../../hooks/useBlockHorizontalSwipe';
-import { GRAPHITE_COLORS, PROFILE, type SocialLink } from '../../data/profile';
+import useIsDesktop from '../../hooks/useIsDesktop';
+import { PROFILE, SHARD_BACKDROP, type SocialLink } from '../../data/profile';
 
 /* ------------------------------------------------------------------ */
 /* Contact — "Let's connect."                                          */
@@ -30,7 +31,11 @@ export default function ContactSection() {
   const { isDark } = useTheme();
   const [bgFailed, setBgFailed] = useState(false);
   const [blinkPulse, setBlinkPulse] = useState(0);
+  // the sprite watches the focused field — phones/tablets only; on desktop
+  // it keeps following the cursor as before
+  const [lookAt, setLookAt] = useState<{ x: number; y: number } | null>(null);
   const reduced = usePrefersReducedMotion();
+  const isDesktop = useIsDesktop(1024);
   const sectionRef = useRef<HTMLElement | null>(null);
   // a horizontal swipe here pages the form — it must never hand the gesture
   // to the browser's back / forward navigation
@@ -48,20 +53,11 @@ export default function ContactSection() {
       className="relative w-full overflow-clip bg-white text-[#3f3f46] transition-colors duration-300 dark:bg-[#09090b] dark:text-zinc-100"
     >
       {!bgFailed && (
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 opacity-85 dark:opacity-100">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 opacity-90 dark:opacity-100">
           <AeroShards
-            shardColor={GRAPHITE_COLORS.primary}
-            accentColor={GRAPHITE_COLORS.secondary}
-            backgroundColor="transparent"
+            {...SHARD_BACKDROP}
             placement="full"
             lightMode={!isDark}
-            material="glass"
-            markers="plus"
-            count={360}
-            mouseInteraction
-            pulseOnClick={false}
-            holdToGather={false}
-            intro
             onError={() => setBgFailed(true)}
           />
         </div>
@@ -83,13 +79,13 @@ export default function ContactSection() {
         <Reveal className="mt-10 lg:mt-12">
           <div className="relative mx-auto w-full max-w-[1240px] rounded-[28px] shadow-[0_40px_90px_-32px_rgba(9,9,11,0.28)] dark:shadow-[0_40px_90px_-32px_rgba(0,0,0,0.85)]">
             <div
-              className="contact-notch relative grid w-full overflow-visible rounded-[28px] border border-[#71717a]/25 bg-gradient-to-br from-white/60 via-white/35 to-white/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.7),inset_0_-1px_0_rgba(9,9,11,0.05)] ring-1 ring-white/50 ring-inset backdrop-blur-xl backdrop-saturate-150 lg:grid-cols-12 dark:border-white/10 dark:bg-[#0f0f12]/45 dark:bg-gradient-to-br dark:from-white/[0.08] dark:via-white/[0.04] dark:to-white/[0.02] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.07)] dark:ring-white/[0.06]"
+              className="contact-notch relative grid w-full overflow-visible rounded-[28px] border border-[#71717a]/25 bg-gradient-to-br from-white/74 via-white/55 to-white/38 shadow-[inset_0_1px_0_rgba(255,255,255,0.7),inset_0_-1px_0_rgba(9,9,11,0.05)] ring-1 ring-white/40 ring-inset backdrop-blur-md backdrop-saturate-125 lg:grid-cols-12 dark:border-white/10 dark:bg-[#0f0f12]/62 dark:bg-gradient-to-br dark:from-white/[0.06] dark:via-white/[0.035] dark:to-white/[0.02] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.07)] dark:ring-white/[0.06]"
             >
               {/* glass speculars: a diagonal sheen from the top-left and a
                   soft graphite glow pooling behind the sprite column */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-0 z-0 bg-gradient-to-br from-white/20 via-transparent to-transparent dark:from-white/[0.04]"
+                className="pointer-events-none absolute inset-0 z-0 bg-gradient-to-br from-white/10 via-transparent to-transparent dark:from-white/[0.03]"
               />
               <div
                 aria-hidden="true"
@@ -139,6 +135,7 @@ export default function ContactSection() {
                     follow={reduced ? 'off' : 'page'}
                     blink={0}
                     blinkPulse={blinkPulse}
+                    lookAt={reduced || isDesktop ? null : lookAt}
                     float={reduced ? 0 : 15}
                     advanced={{ gloss: 0 }}
                   />
@@ -150,7 +147,7 @@ export default function ContactSection() {
                 delay={60}
                 className="relative z-10 order-2 flex flex-col px-5 py-7 sm:px-8 lg:col-span-7 lg:row-span-2 lg:px-10 lg:py-10"
               >
-                <ContactForm onType={pulseBlink} />
+                <ContactForm onType={pulseBlink} onLookAt={setLookAt} />
               </Reveal>
 
               {/* copy + bare links — under the sprite on desktop,

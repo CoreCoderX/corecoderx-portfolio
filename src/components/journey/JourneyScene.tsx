@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { GRAPHITE_COLORS } from '../../data/profile';
-import { JOURNEY, JOURNEY_NODE_T } from '../../data/journey';
+import { JOURNEY } from '../../data/journey';
 
 export interface JourneySceneProps {
   /** Live scroll progress 0..1, read every frame (no React re-render). */
@@ -32,6 +32,15 @@ const RIBBON_POINTS = [
   new THREE.Vector3(0, 2.1, -69.2),
 ];
 
+/** Centre points of the five chapter rings, matched to JOURNEY order. */
+const NODE_POINTS = [
+  new THREE.Vector3(3.4, 0.35, -6),
+  new THREE.Vector3(-3.4, 0.8, -17),
+  new THREE.Vector3(3.4, 1.25, -29),
+  new THREE.Vector3(-3.4, 1.7, -41),
+  new THREE.Vector3(0, 2.1, -53),
+];
+
 const RIBBON_HALF_WIDTH = 0.62;
 const RIBBON_THICKNESS = 0.06;
 const RING_RADIUS = 1.5;
@@ -42,7 +51,7 @@ const BUFFER_POS = new THREE.Vector3(0, 2.1, -68.5);
 /** Scroll progress at which the camera reaches the end of the path (a few
  *  metres beyond the buffer stop). The wash only begins once the stop has
  *  actually been crossed, then the Expertise stage takes over. */
-const TRAVEL_END = 0.68;
+const TRAVEL_END = 0.56;
 
 const BASE_COLOR = new THREE.Color(GRAPHITE_COLORS.primary);
 const ACCENT_COLOR = new THREE.Color(GRAPHITE_COLORS.secondary);
@@ -296,10 +305,44 @@ function buildBufferStop(brushedTex: THREE.Texture, glowTexture: THREE.Texture):
   const group = new THREE.Group();
   group.position.copy(BUFFER_POS);
 
-  const steelMat = new THREE.MeshStandardMaterial({ color: GRAPHITE_COLORS.primary, roughness: 0.52, metalness: 0.75 });
-  const darkSteelMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.6, metalness: 0.7 });
-  const plateMat = new THREE.MeshStandardMaterial({ map: brushedTex, color: 0xd4d4d8, roughness: 0.6, metalness: 0.6 });
-  const darkBoltMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.7, metalness: 0.55 });
+  const steelMat = new THREE.MeshStandardMaterial({
+    color: 0x55555d,
+    roughness: 0.38,
+    metalness: 0.92,
+    roughnessMap: brushedTex,
+    bumpMap: brushedTex,
+    bumpScale: 0.004,
+    envMapIntensity: 2.4,
+  });
+  const darkSteelMat = new THREE.MeshStandardMaterial({
+    color: 0x2b2b31,
+    roughness: 0.5,
+    metalness: 0.85,
+    roughnessMap: brushedTex,
+    envMapIntensity: 1.8,
+  });
+  const plateMat = new THREE.MeshStandardMaterial({
+    map: brushedTex,
+    color: 0xd0d0d7,
+    roughness: 0.5,
+    metalness: 0.7,
+    envMapIntensity: 1.9,
+  });
+  const darkBoltMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.55, metalness: 0.6 });
+  // hand-tightened hex bolts catch a highlight on the dark beam
+  const boltMat = new THREE.MeshStandardMaterial({
+    color: 0xb9bdc6,
+    roughness: 0.26,
+    metalness: 1,
+    envMapIntensity: 3,
+  });
+  // a bright catch-light strip along the beam's top edge reads as a bevel
+  const trimMat = new THREE.MeshStandardMaterial({
+    color: 0x9aa0a9,
+    roughness: 0.2,
+    metalness: 1,
+    envMapIntensity: 3.2,
+  });
 
   // sleeper plate the trestles stand on
   const plateGeo = new THREE.BoxGeometry(1.16, 0.07, 0.92);
@@ -361,12 +404,18 @@ function buildBufferStop(brushedTex: THREE.Texture, glowTexture: THREE.Texture):
   topBeam.castShadow = true;
   group.add(topBeam);
 
+  // bevel catch-light along the top edge of the beam
+  const trimGeo = new THREE.BoxGeometry(2.02, 0.016, 0.155);
+  const trim = new THREE.Mesh(trimGeo, trimMat);
+  trim.position.y = 1.42 + 0.085;
+  group.add(trim);
+
   // beam bolt pattern along the face
-  const beamBoltGeo = new THREE.CylinderGeometry(0.02, 0.02, 0.03, 10);
+  const beamBoltGeo = new THREE.CylinderGeometry(0.024, 0.024, 0.036, 12);
   beamBoltGeo.rotateX(Math.PI / 2);
   for (const bx of [-0.86, -0.44, 0.44, 0.86]) {
-    const bolt = new THREE.Mesh(beamBoltGeo, darkBoltMat);
-    bolt.position.set(bx, 1.42, 0.082);
+    const bolt = new THREE.Mesh(beamBoltGeo, boltMat);
+    bolt.position.set(bx, 1.42, 0.086);
     group.add(bolt);
   }
 
@@ -647,7 +696,7 @@ export default function JourneyScene({
     const washStart = bufferP;
     const washEnd = Math.min(TRAVEL_END - 0.001, bufferP + 0.010);
 
-    const nodeUs = JOURNEY_NODE_T.map((_, i) => findU(curve, RIBBON_POINTS[i + 1]));
+    const nodeUs = NODE_POINTS.map((pt) => findU(curve, pt));
 
     /* --- ribbon --------------------------------------------------- */
     // The visible track terminates at the buffer stop — the camera still
@@ -874,6 +923,10 @@ export default function JourneyScene({
     let u = 0;
     let velocity = 0;
     let lastActive = -1;
+    // Smoothed camera roll. The serpentine bank is eased out as the camera
+    // clears the Present ring, so the roll settles to level instead of
+    // snapping from one side to the other (the "jolt" felt on crossing).
+    let bankSmooth = 0;
 
     const nearestIndex = (value: number) => {
       let best = 0;
@@ -921,6 +974,7 @@ export default function JourneyScene({
       // stop — and chapter logic below is driven by camU so gates/cards
       // match what you see
       const camU = Math.min(u / TRAVEL_END, 1);
+      const presentU = nodes[nodes.length - 1].u;
       curve.getPointAt(camU, tmpPos);
       // Look ahead by a fixed world distance, not by curve parameter — at the
       // end of the path a parameter-based look target collapses onto the
@@ -944,9 +998,16 @@ export default function JourneyScene({
       // right through the buffer stop while the wash covers the frame
       camera.lookAt(tmpAhead.x, tmpAhead.y - 0.08, tmpAhead.z);
 
-      // bank into the serpentine curves
+      // Bank into the serpentine curves. At the Present ring the curvature
+      // reverses, which made the camera snap ~30° across flat. Ease the roll
+      // to level once the ring is cleared and low-pass it so it always
+      // settles smoothly instead of jolting.
       const bank = tmpTan.x * tmpTan2.z - tmpTan.z * tmpTan2.x;
-      camera.rotateZ(THREE.MathUtils.clamp(bank * 6.0, -0.26, 0.26));
+      const bankAngle = THREE.MathUtils.clamp(bank * 6.0, -0.26, 0.26);
+      const settle = THREE.MathUtils.smoothstep(camU, presentU, presentU + 0.05);
+      const bankTarget = bankAngle * (1 - settle);
+      bankSmooth += (bankTarget - bankSmooth) * Math.min(1, dt * 8);
+      camera.rotateZ(bankSmooth);
 
       // widen the lens on narrow (mobile) aspects so gates and the
       // buffer stop stay inside the view
@@ -961,7 +1022,6 @@ export default function JourneyScene({
       // active chapter (with hysteresis so it does not flicker).
       // Once the Present ring is crossed the card closes (-1) and stays
       // closed until the reader scrolls back into range.
-      const presentU = nodes[nodes.length - 1].u;
       let active = lastActive;
       if (camU > presentU + 0.05) {
         active = -1;

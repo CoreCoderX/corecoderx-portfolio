@@ -125,6 +125,8 @@ export interface MarbleSpriteProps {
   blink?: number;
   /** Increment to make it blink at once - e.g. once per keystroke */
   blinkPulse?: number;
+  /** Client point to look at (e.g. the focused form field); overrides cursor follow while set */
+  lookAt?: { x: number; y: number } | null;
   /** 0-10 slow bob and sway of the whole capsule */
   float?: number;
   /** Tuning constants behind the look */
@@ -624,6 +626,7 @@ function __OriginkitBase_MarbleSprite({
   lean = DEFAULTS.lean,
   blink = DEFAULTS.blink,
   blinkPulse = 0,
+  lookAt = null,
   float = DEFAULTS.float,
   advanced,
   style,
@@ -645,6 +648,7 @@ function __OriginkitBase_MarbleSprite({
     lean,
     blink,
     blinkPulse,
+    lookAt,
     float,
     adv: { ...DEFAULT_ADVANCED, ...advanced },
   };
@@ -857,11 +861,34 @@ function __OriginkitBase_MarbleSprite({
       let lx = 0;
       let ly = 0;
       const following = p.follow !== "off" && pointer.active;
+      let gaze: { dx: number; dy: number } | null = null;
       if (following) {
         // cursor in capsule radii, on a plane D radii in front of
         // it: a nearer plane is a harder turn
-        const dx = (pointer.u * cssW - cx) / radius;
-        const dy = -(pointer.v * cssH - cy) / radius;
+        gaze = {
+          dx: (pointer.u * cssW - cx) / radius,
+          dy: -(pointer.v * cssH - cy) / radius,
+        };
+      }
+      // a focused field takes precedence over the cursor: the sprite
+      // watches what you're typing in. One layout read per frame only
+      // while a field is focused, so the gaze tracks scroll and paging.
+      if (
+        !still &&
+        p.lookAt &&
+        Number.isFinite(p.lookAt.x) &&
+        Number.isFinite(p.lookAt.y)
+      ) {
+        const r = host!.getBoundingClientRect();
+        if (r.width > 0 && r.height > 0) {
+          gaze = {
+            dx: (p.lookAt.x - r.left - cx) / radius,
+            dy: -(p.lookAt.y - r.top - cy) / radius,
+          };
+        }
+      }
+      if (gaze) {
+        const { dx, dy } = gaze;
         if (p.reach > 0) {
           const D = 16 / p.reach;
           const lim = a.maxTurn * DEG;

@@ -15,6 +15,24 @@ export const GRAPHITE_COLORS = {
   secondary: '#71717a',
 } as const;
 
+/**
+ * The shared AeroShards backdrop. Every section spreads this so its
+ * shard field reads exactly like the Hero's; only `placement` (and the
+ * theme / error handler) is set per section. Hold-to-gather is off
+ * everywhere — the field is a calm backdrop, never a toy.
+ */
+export const SHARD_BACKDROP = {
+  shardColor: GRAPHITE_COLORS.primary,
+  accentColor: GRAPHITE_COLORS.secondary,
+  backgroundColor: 'transparent',
+  material: 'glass',
+  markers: 'plus',
+  mouseInteraction: true,
+  pulseOnClick: true,
+  holdToGather: false,
+  intro: true,
+} as const;
+
 export const PROFILE = {
   brand: 'CoreCoderX',
   name: 'Sivaprakash J',

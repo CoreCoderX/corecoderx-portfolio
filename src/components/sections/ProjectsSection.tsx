@@ -4,7 +4,7 @@ import ProjectCard from '../projects/ProjectCard';
 import SectionHeading from './SectionHeading';
 import Reveal from './Reveal';
 import { useTheme } from '../../context/ThemeContext';
-import { GRAPHITE_COLORS } from '../../data/profile';
+import { SHARD_BACKDROP } from '../../data/profile';
 import { PROJECTS } from '../../data/projects';
 import useIsDesktop from '../../hooks/useIsDesktop';
 import usePrefersReducedMotion from '../../hooks/usePrefersReducedMotion';
@@ -266,20 +266,11 @@ export default function ProjectsSection() {
           {!bgFailed && (
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 z-0 opacity-70 dark:opacity-90"
+              className="pointer-events-none absolute inset-0 z-0 opacity-90 dark:opacity-100"
             >
               <AeroShards
-                shardColor={GRAPHITE_COLORS.primary}
-                accentColor={GRAPHITE_COLORS.secondary}
-                backgroundColor="transparent"
+                {...SHARD_BACKDROP}
                 placement="full"
-                material="glass"
-                markers="plus"
-                count={300}
-                mouseInteraction
-                pulseOnClick={false}
-                holdToGather={false}
-                intro
                 lightMode={!isDark}
                 onError={() => setBgFailed(true)}
               />

@@ -48,7 +48,7 @@ const chipStrong =
   'font-[var(--font-mono)] text-[9.5px] font-medium tracking-[0.16em] text-[#3f3f46] uppercase dark:text-zinc-300';
 
 const inputCls =
-  'mt-2 w-full touch-pan-y rounded-xl border border-[#71717a]/25 bg-white/50 px-3.5 py-2.5 text-sm text-[#3f3f46] shadow-[inset_0_1px_2px_rgba(9,9,11,0.05)] placeholder:text-[#71717a]/55 outline-none backdrop-blur-md transition-[border-color,box-shadow,background-color] duration-200 focus:border-[#3f3f46] focus:bg-white focus:ring-2 focus:ring-[#3f3f46]/12 dark:border-[#71717a]/30 dark:bg-white/[0.035] dark:text-zinc-100 dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.25)] dark:placeholder:text-zinc-500 dark:focus:border-zinc-300 dark:focus:bg-white/[0.06] dark:focus:ring-zinc-200/15';
+  'mt-2 w-full touch-pan-y rounded-xl border border-[#71717a]/25 bg-white/72 px-3.5 py-2.5 text-sm text-[#3f3f46] shadow-[inset_0_1px_2px_rgba(9,9,11,0.05)] placeholder:text-[#71717a]/55 outline-none transition-[border-color,box-shadow,background-color] duration-200 focus:border-[#3f3f46] focus:bg-white focus:ring-2 focus:ring-[#3f3f46]/12 dark:border-[#71717a]/30 dark:bg-white/[0.055] dark:text-zinc-100 dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.25)] dark:placeholder:text-zinc-500 dark:focus:border-zinc-300 dark:focus:bg-white/[0.08] dark:focus:ring-zinc-200/15';
 
 const errorCls = 'mt-2 flex items-start gap-1.5 text-[11px] leading-snug text-[#3f3f46] dark:text-zinc-300';
 
@@ -60,9 +60,11 @@ const IDS: Record<Channel, Record<keyof Fields, string>> = {
 export interface ContactFormProps {
   /** Fires on every keystroke — the sprite blinks in time with the typing. */
   onType?: () => void;
+  /** The focused field's centre (client px) so the sprite can watch it; null on blur. */
+  onLookAt?: (point: { x: number; y: number } | null) => void;
 }
 
-export default function ContactForm({ onType }: ContactFormProps) {
+export default function ContactForm({ onType, onLookAt }: ContactFormProps) {
   const [page, setPage] = useState(0);
   const pageRef = useRef(0);
   const [fields, setFields] = useState<Record<Channel, Fields>>({
@@ -104,6 +106,60 @@ export default function ContactForm({ onType }: ContactFormProps) {
   const swipeGuard = useRef(false);
   const gesture = useRef<{ x: number; y: number } | null>(null);
   const stepRef = useRef<(d: number) => void>(() => {});
+
+  /* ---- sprite gaze ----------------------------------------------------
+     While a field is focused, report its centre so the sprite looks at
+     what you're typing in (the typing blink pulse is separate). Scroll
+     and resize re-report so the point tracks the field. */
+  const focusedRef = useRef<HTMLElement | null>(null);
+  const lastLookRef = useRef<{ x: number; y: number } | null>(null);
+  const lookCbRef = useRef(onLookAt);
+  useEffect(() => {
+    lookCbRef.current = onLookAt;
+  }, [onLookAt]);
+
+  const emitLook = () => {
+    const el = focusedRef.current;
+    if (!el || !el.isConnected) return;
+    const r = el.getBoundingClientRect();
+    if (r.width === 0 && r.height === 0) return;
+    const pt = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    const last = lastLookRef.current;
+    if (last && Math.abs(last.x - pt.x) < 1 && Math.abs(last.y - pt.y) < 1) return;
+    lastLookRef.current = pt;
+    lookCbRef.current?.(pt);
+  };
+  const clearLook = () => {
+    focusedRef.current = null;
+    if (lastLookRef.current) {
+      lastLookRef.current = null;
+      lookCbRef.current?.(null);
+    }
+  };
+
+  useEffect(() => {
+    const onScrollOrResize = () => emitLook();
+    window.addEventListener('scroll', onScrollOrResize, { passive: true });
+    window.addEventListener('resize', onScrollOrResize);
+    return () => {
+      window.removeEventListener('scroll', onScrollOrResize);
+      window.removeEventListener('resize', onScrollOrResize);
+      clearLook();
+    };
+    // emitLook/clearLook read refs only
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const onFieldFocus = (e: { target: EventTarget }) => {
+    const t = e.target as HTMLElement;
+    if (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA') {
+      focusedRef.current = t;
+      emitLook();
+    }
+  };
+  const onFieldBlur = (e: { target: EventTarget }) => {
+    if (focusedRef.current === (e.target as HTMLElement)) clearLook();
+  };
 
   const offsetFor = (p: number) => -p * widthRef.current;
   const applyOffset = (animate: boolean) => {
@@ -200,6 +256,13 @@ export default function ContactForm({ onType }: ContactFormProps) {
     const el = e.target as HTMLElement;
     if (el.closest('button, a, select')) return;
     if (e.pointerType === 'mouse' && el.closest('input, textarea, label')) return;
+
+    // a tap on a field engages the sprite's gaze even before focus lands
+    const field = el.closest('input, textarea');
+    if (field) {
+      focusedRef.current = field as HTMLElement;
+      emitLook();
+    }
 
     const g = { x: e.clientX, y: e.clientY };
     gesture.current = g;
@@ -299,7 +362,7 @@ export default function ContactForm({ onType }: ContactFormProps) {
           </div>
         )}
 
-        <div className="flex flex-1 flex-col">
+        <div className="flex flex-none flex-col">
           <div className="flex items-center justify-between gap-3">
             <label htmlFor={IDS[ch].message} className="text-[13px] font-medium text-[#3f3f46] dark:text-zinc-200">
               Message <span className="text-[#3f3f46] dark:text-zinc-300">*</span>
@@ -315,7 +378,7 @@ export default function ContactForm({ onType }: ContactFormProps) {
             onChange={set(ch, 'message')}
             aria-invalid={err.message ? true : undefined}
             placeholder="A short introduction, an idea, or a project worth discussing…"
-            className={`${inputCls} min-h-[104px] flex-1 resize-none ${
+            className={`${inputCls} h-[176px] flex-none resize-none ${
               err.message
                 ? 'border-[#3f3f46]/50 focus:border-[#3f3f46] dark:border-zinc-300/50'
                 : ''
@@ -366,7 +429,12 @@ export default function ContactForm({ onType }: ContactFormProps) {
   /* page dots sit at the panel's bottom edge, level with the copy.       */
 
   return (
-    <article className="touch-pan-y relative flex flex-1 flex-col" onPointerDown={onPointerDown}>
+    <article
+      className="touch-pan-y relative mx-auto flex w-full max-w-[34rem] flex-1 flex-col"
+      onPointerDown={onPointerDown}
+      onFocus={onFieldFocus}
+      onBlur={onFieldBlur}
+    >
       {/* mono header row */}
       <div className="relative z-10 flex items-center gap-3 font-[var(--font-mono)] text-[10.5px] font-medium tracking-[0.18em] text-[#71717a] uppercase dark:text-zinc-400">
         <span>{String(page + 1).padStart(2, '0')}</span>
@@ -377,14 +445,14 @@ export default function ContactForm({ onType }: ContactFormProps) {
       </div>
 
       {status === 'sent' ? (
-        <div className="relative z-10 flex flex-1 flex-col items-start justify-center py-10">
+        <div className="relative z-10 flex flex-1 flex-col items-center justify-center py-10 text-center">
           <span className="grid h-12 w-12 place-items-center rounded-full bg-[#3f3f46] text-white dark:bg-zinc-200 dark:text-[#09090b]">
             <Check className="h-5 w-5" />
           </span>
           <h3 className="mt-6 font-[var(--font-display)] text-3xl font-bold tracking-[-0.03em] text-[#3f3f46] dark:text-zinc-100">
             Message sent.
           </h3>
-          <p className="mt-3 max-w-sm text-sm leading-relaxed text-[#71717a] dark:text-zinc-400">
+          <p className="mx-auto mt-3 max-w-sm text-sm leading-relaxed text-[#71717a] dark:text-zinc-400">
             Thanks for reaching out — I usually reply within a day or two.
           </p>
           <button

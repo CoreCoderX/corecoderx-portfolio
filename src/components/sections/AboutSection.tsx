@@ -4,7 +4,7 @@ import SectionHeading from './SectionHeading';
 import Reveal from './Reveal';
 import ResumeFolder from '../about/ResumeFolder';
 import { useTheme } from '../../context/ThemeContext';
-import { GRAPHITE_COLORS } from '../../data/profile';
+import { SHARD_BACKDROP } from '../../data/profile';
 import { ABOUT_FACTS, ABOUT_PARAGRAPHS } from '../../data/about';
 
 export default function AboutSection() {
@@ -20,21 +20,12 @@ export default function AboutSection() {
       {!bgFailed && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-0 opacity-70 dark:opacity-90"
+          className="pointer-events-none absolute inset-0 z-0 opacity-90 dark:opacity-100"
         >
           <AeroShards
-            shardColor={GRAPHITE_COLORS.primary}
-            accentColor={GRAPHITE_COLORS.secondary}
-            backgroundColor="transparent"
+            {...SHARD_BACKDROP}
             placement="right"
             lightMode={!isDark}
-            material="glass"
-            markers="plus"
-            count={380}
-            mouseInteraction
-            pulseOnClick={false}
-            holdToGather={false}
-            intro
             onError={() => setBgFailed(true)}
           />
         </div>
@@ -52,7 +43,7 @@ export default function AboutSection() {
             <SectionHeading title="About Me" />
 
             <Reveal>
-              <div className="mt-6 max-w-xl space-y-4 text-left text-sm leading-relaxed text-[#71717a] hyphens-auto sm:text-base dark:text-zinc-400 max-sm:text-justify">
+              <div className="mt-6 max-w-xl space-y-4 text-center text-sm leading-relaxed text-[#71717a] sm:text-base dark:text-zinc-400">
                 {ABOUT_PARAGRAPHS.map((paragraph) => (
                   <p key={paragraph.slice(0, 24)}>{paragraph}</p>
                 ))}

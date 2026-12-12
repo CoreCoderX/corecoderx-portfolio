@@ -5,7 +5,7 @@ import CertTriPanel from '../certifications/CertTriPanel';
 import { CERTIFICATES } from '../../data/certifications';
 import AeroShards from '../reactbits/AeroShards';
 import { useTheme } from '../../context/ThemeContext';
-import { GRAPHITE_COLORS } from '../../data/profile';
+import { SHARD_BACKDROP } from '../../data/profile';
 import useBlockHorizontalSwipe from '../../hooks/useBlockHorizontalSwipe';
 
 /* ------------------------------------------------------------------ */
@@ -72,19 +72,13 @@ export default function CertificationsSection() {
     >
       {/* background: same AeroShards plus-marker field as the other stages */}
       {!bgFailed && (
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 opacity-70 dark:opacity-90">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-0 opacity-90 dark:opacity-100"
+        >
           <AeroShards
-            shardColor={GRAPHITE_COLORS.primary}
-            accentColor={GRAPHITE_COLORS.secondary}
-            backgroundColor="transparent"
+            {...SHARD_BACKDROP}
             placement="full"
-            material="glass"
-            markers="plus"
-            count={300}
-            mouseInteraction
-            pulseOnClick={false}
-            holdToGather={false}
-            intro
             lightMode={!isDark}
             onError={() => setBgFailed(true)}
           />

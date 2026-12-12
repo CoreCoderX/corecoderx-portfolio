@@ -12,16 +12,11 @@ export default function Navbar() {
         aria-label="Primary navigation"
         className="mx-auto flex w-full items-center justify-between px-5 py-5 sm:px-8 md:px-10 lg:px-12 xl:px-16 2xl:px-24"
       >
-        {/* Left: Logo + Brand Name */}
+        {/* Left: Brand Name */}
         <a
           href="#top"
           className="pointer-events-auto group inline-flex items-center gap-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#71717a] focus-visible:ring-offset-2 focus-visible:ring-offset-transparent rounded-lg"
         >
-          <img
-            src={PROFILE.assets.logo}
-            alt={`${PROFILE.brand} logo`}
-            className="h-9 w-9 sm:h-10 sm:w-10 object-contain transition-transform duration-300 ease-out group-hover:scale-105"
-          />
           <span className="font-[var(--font-display)] text-base font-bold tracking-tight text-[#3f3f46] transition-colors duration-200 group-hover:text-black dark:text-zinc-100 dark:group-hover:text-white sm:text-lg">
             {PROFILE.brand}
           </span>
