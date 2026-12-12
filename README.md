@@ -19,10 +19,10 @@ a glass-shaded sprite that watches the contact form, and a two-plate pine
 skyline footer reveal. Every interaction is driven by one design system and
 one consistency rule: **one gesture = one step, everywhere.***
 
-[![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white)](https://react.dev/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![Vite](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white)](https://vite.dev/)
-[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
+[![React](https://img.shields.io/badge/React-19.3-61DAFB?logo=react&logoColor=white)](https://react.dev/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-7.0-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Vite](https://img.shields.io/badge/Vite-8.4-646CFF?logo=vite&logoColor=white)](https://vite.dev/)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4.3-06B6D4?logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
 [![Three.js](https://img.shields.io/badge/Three.js-0.187-000000?logo=three.js&logoColor=white)](https://threejs.org/)
 [![License: Unlicensed](https://img.shields.io/badge/License-Unlicensed-red.svg)](#license)
 
@@ -81,9 +81,9 @@ database and no other service.
 
 | Layer | Technology |
 |---|---|
-| Frontend | React 19, TypeScript, Vite 8 |
-| Styling | Tailwind CSS v4, CSS custom properties |
-| 3D / GPU | Three.js (journey scene, badge), WebGPU via `vgpu` (shard field), raw WebGL (sprite shader) |
+| Frontend | React 19.3, TypeScript 7.0, Vite 8.4 |
+| Styling | Tailwind CSS 4.3, CSS custom properties |
+| 3D / GPU | Three.js 0.187 (journey scene, badge), WebGPU via `vgpu` 0.3 (shard field), raw WebGL (sprite shader) |
 | Motion | Canvas wordmark physics (TechText), scroll-scrubbed transforms, IntersectionObserver reveals |
 | Backend | Cloudflare Workers (single endpoint, Durable Object rate limiting) |
 | Deployment | Vercel (frontend), Cloudflare (Worker) |
@@ -91,7 +91,7 @@ database and no other service.
 
 ## Quick Start
 
-**Prerequisites:** Node.js 20+ and npm 10+.
+**Prerequisites:** Node.js 20.19+ (or 22.12+) and npm 10+ — matching Vite 8’s engine requirements.
 
 ```bash
 npm ci
