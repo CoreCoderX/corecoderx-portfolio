@@ -10,7 +10,7 @@ export interface SkillGroup {
 
 /* Copy is the same voice as the resume — practical, production-oriented, no hype. */
 export const ABOUT_PARAGRAPHS: string[] = [
-  'I’m Sivaprakash J — a Computer Science undergraduate at Anand Institute of Higher Technology (AIHT), Chennai. I build practical, production-oriented web and mobile applications, and I care about the whole path from the first sketch to something people actually run.',
+  'I’m Sivaprakash J, a software developer and Computer Science undergraduate at Anand Institute of Higher Technology, Chennai. Most of my curiosity ends up somewhere between an editor, a terminal, and an idea that I can’t leave alone. I enjoy exploring how things work beneath the surface, experimenting with different technologies, and taking on projects that push me beyond what I already know.',
   'My work sits across the stack: backend systems in Java, Spring Boot and FastAPI; interfaces in React, Next.js and Svelte; mobile in Flutter and React Native. Along the way I’ve shipped hackathon builds, interned on real product teams, and learned to move quickly without breaking the things that matter.',
   'Right now I’m focused on reliable systems and AI-assisted development — designing APIs that hold up under load, and using agents and tooling to shorten the distance between an idea and a working build.',
 ];
@@ -34,6 +34,6 @@ export const SKILL_GROUPS: SkillGroup[] = [
 export const RESUME = {
   pdfUrl: '/assets/resume-sivaprakash.pdf',
   pdfFilename: 'Sivaprakash_Resume.pdf',
-  imageUrl: '/assets/resume-sivaprakash.jpg',
-  imageFilename: 'Sivaprakash_Resume.jpg',
+  imageUrl: '/assets/Sivaprakash_Resume_2026.jpg',
+  imageFilename: 'Sivaprakash_Resume_2026.jpg',
 };

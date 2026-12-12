@@ -656,11 +656,16 @@ export default function ContactForm({ onType, onLookAt }: ContactFormProps) {
                 stepRef.current(1);
               }
             }}
-            className="touch-pan-y flex-1 select-none overflow-hidden outline-none focus-visible:ring-2 focus-visible:ring-[#71717a] focus-visible:ring-offset-4 focus-visible:ring-offset-white dark:focus-visible:ring-offset-[#09090b]"
+            className="touch-pan-y flex-1 select-none overflow-hidden rounded-[20px] outline-none focus-visible:ring-2 focus-visible:ring-[#71717a] focus-visible:ring-offset-4 focus-visible:ring-offset-white dark:focus-visible:ring-offset-[#09090b]"
           >
-            <div ref={trackRef} className="flex h-full items-stretch">
-              {PAGES.map((ch) => (
-                <div key={ch} className="flex h-full w-full shrink-0 flex-col">
+            <div ref={trackRef} className="flex h-full items-stretch will-change-transform">
+              {PAGES.map((ch, i) => (
+                <div
+                  key={ch}
+                  className={`flex h-full w-full shrink-0 flex-col transition-[opacity,transform] duration-[560ms] ease-[cubic-bezier(0.4,0,0.2,1)] ${
+                    page === i ? 'scale-100 opacity-100' : 'scale-[0.98] opacity-30'
+                  }`}
+                >
                   <form onSubmit={onSubmit(ch)} noValidate className="flex min-h-[420px] flex-1 flex-col px-0.5 py-0.5">
                     {pageFields(ch)}
                     {cta(ch)}

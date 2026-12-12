@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import TechText from '../reactbits/TechText';
-import { GRAPHITE_COLORS, PROFILE } from '../../data/profile';
+import { PROFILE } from '../../data/profile';
 import useIsDesktop from '../../hooks/useIsDesktop';
 import usePrefersReducedMotion from '../../hooks/usePrefersReducedMotion';
 
@@ -181,7 +181,7 @@ export default function FooterSection() {
           Cursor-only (no auto-sweep). */}
       <div
         ref={textRef}
-        className="absolute inset-x-[14%] top-[20%] bottom-[30%] select-none lg:top-[28%] lg:right-[18%] lg:bottom-[18%] lg:left-[4%]"
+        className="absolute inset-x-[14%] top-[30%] bottom-[20%] select-none lg:top-[28%] lg:right-[18%] lg:bottom-[18%] lg:left-[4%]"
         style={{ filter: 'drop-shadow(0 2px 10px rgba(63,63,70,0.45))' }}
         aria-hidden="true"
       >
@@ -192,7 +192,7 @@ export default function FooterSection() {
           fontSize={isDesktop ? 260 : 140}
           letterSpacing={-0.04}
           align={isMobile ? 'center' : 'left'}
-          color={isMobile ? GRAPHITE_COLORS.secondary : '#f4f4f5'}
+          color="#f4f4f5"
           accentColor="#a1a1aa"
           reveal="area"
           reach={180}

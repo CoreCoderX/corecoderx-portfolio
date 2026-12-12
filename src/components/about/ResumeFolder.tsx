@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { PointerEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { CircleStar, FileDown, ImageDown, LoaderCircle, X } from 'lucide-react';
+import { CircleStar, Download, FileDown, ImageDown, LoaderCircle, X } from 'lucide-react';
 import { PROFILE } from '../../data/profile';
 import { RESUME } from '../../data/about';
 import { downloadFile } from '../../utils/download';
@@ -183,6 +183,12 @@ function MiniResume() {
 function ResumeReader({ onClose }: { onClose: () => void }) {
   const closeRef = useRef<HTMLButtonElement | null>(null);
   const [busy, setBusy] = useState<'pdf' | 'jpg' | null>(null);
+  // Mobile browsers refuse to render PDFs inside an iframe (they show an
+  // "Open" download prompt instead), so touch devices default to the
+  // JPG image view; the PDF stays one tap away.
+  const [view, setView] = useState<'pdf' | 'jpg'>(() =>
+    typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches ? 'jpg' : 'pdf',
+  );
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
@@ -246,23 +252,43 @@ function ResumeReader({ onClose }: { onClose: () => void }) {
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <div className="flex shrink-0 items-center rounded-full border border-[#71717a]/30 p-0.5 dark:border-zinc-700" role="group" aria-label="Resume format">
+              <button
+                type="button"
+                onClick={() => setView('jpg')}
+                aria-pressed={view === 'jpg'}
+                className={`${actionClass} ${
+                  view === 'jpg'
+                    ? 'bg-[#3f3f46] text-white hover:bg-[#27272a] dark:bg-zinc-100 dark:text-[#09090b] dark:hover:bg-white'
+                    : 'text-[#3f3f46] hover:bg-[#71717a]/10 dark:text-zinc-200 dark:hover:bg-zinc-800'
+                }`}
+              >
+                <ImageDown className="h-3.5 w-3.5" />
+                JPG
+              </button>
+              <button
+                type="button"
+                onClick={() => setView('pdf')}
+                aria-pressed={view === 'pdf'}
+                className={`${actionClass} ${
+                  view === 'pdf'
+                    ? 'bg-[#3f3f46] text-white hover:bg-[#27272a] dark:bg-zinc-100 dark:text-[#09090b] dark:hover:bg-white'
+                    : 'text-[#3f3f46] hover:bg-[#71717a]/10 dark:text-zinc-200 dark:hover:bg-zinc-800'
+                }`}
+              >
+                <FileDown className="h-3.5 w-3.5" />
+                PDF
+              </button>
+            </div>
             <button
               type="button"
-              onClick={saveJpg}
+              onClick={view === 'pdf' ? savePdf : saveJpg}
               disabled={busy !== null}
-              className={`${actionClass} border border-[#71717a]/30 bg-white text-[#3f3f46] hover:bg-[#71717a]/10 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800`}
+              aria-label={`Download resume (${view.toUpperCase()})`}
+              title={`Download resume (${view.toUpperCase()})`}
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#3f3f46] transition-colors hover:bg-[#71717a]/10 focus-visible:ring-2 focus-visible:ring-[#71717a] focus-visible:outline-none disabled:opacity-60 dark:text-zinc-300 dark:hover:bg-zinc-800"
             >
-              {busy === 'jpg' ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <ImageDown className="h-3.5 w-3.5" />}
-              JPG
-            </button>
-            <button
-              type="button"
-              onClick={savePdf}
-              disabled={busy !== null}
-              className={`${actionClass} border border-[#71717a]/30 bg-white text-[#3f3f46] hover:bg-[#71717a]/10 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800`}
-            >
-              {busy === 'pdf' ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <FileDown className="h-3.5 w-3.5" />}
-              PDF
+              {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
             </button>
             <button
               ref={closeRef}
@@ -276,11 +302,23 @@ function ResumeReader({ onClose }: { onClose: () => void }) {
           </div>
         </header>
 
-        <iframe
-          title={`${PROFILE.name} resume (PDF)`}
-          src={`${RESUME.pdfUrl}#view=FitH`}
-          className="min-h-0 w-full flex-1 bg-white"
-        />
+        {view === 'jpg' ? (
+          <div className="flex min-h-0 flex-1 overflow-auto bg-zinc-100 dark:bg-zinc-950">
+            <img
+              src={RESUME.imageUrl}
+              alt={`${PROFILE.name} resume`}
+              className="m-auto h-auto max-w-none shrink-0 shadow-[0_10px_40px_rgba(0,0,0,0.18)]"
+              style={{ width: 'min(720px, 150vw)' }}
+              decoding="async"
+            />
+          </div>
+        ) : (
+          <iframe
+            title={`${PROFILE.name} resume (PDF)`}
+            src={`${RESUME.pdfUrl}#view=FitH`}
+            className="min-h-0 w-full flex-1 bg-white"
+          />
+        )}
       </div>
     </div>,
     document.body,

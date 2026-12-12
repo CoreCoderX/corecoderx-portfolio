@@ -64,7 +64,13 @@ export default function TearTicket({
   const [pull, setPull] = useState(0);
   const [dragging, setDragging] = useState(false);
   const ticketRef = useRef<HTMLDivElement | null>(null);
-  const drag = useRef<{ id: number; startX: number; startY: number } | null>(null);
+  const drag = useRef<{
+    id: number;
+    startX: number;
+    startY: number;
+    lastY: number;
+    decided: 'tear' | 'scroll' | null;
+  } | null>(null);
   /** Which side the peel started from: -1 left, +1 right. */
   const [side, setSide] = useState(-1);
 
@@ -93,7 +99,13 @@ export default function TearTicket({
     // left corner up first, the right half peels the right one.
     const rect = e.currentTarget.getBoundingClientRect();
     setSide((e.clientX - rect.left) / Math.max(1, rect.width) < 0.5 ? -1 : 1);
-    drag.current = { id: e.pointerId, startX: e.clientX, startY: e.clientY };
+    drag.current = {
+      id: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      lastY: e.clientY,
+      decided: null,
+    };
     setDragging(true);
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
@@ -105,6 +117,27 @@ export default function TearTicket({
   const onStubMove = (e: PointerEvent<HTMLDivElement>) => {
     const d = drag.current;
     if (!d || d.id !== e.pointerId) return;
+    if (e.pointerType !== 'mouse') {
+      // Direction decides (touch/pen only): pull down or sideways tears;
+      // swipe up is a normal page scroll, carried 1:1 by hand since
+      // touch-none suppresses the native one. Without this the stub
+      // dead-ended every scroll that started on it.
+      const dyTotal = e.clientY - d.startY;
+      const dxTotal = e.clientX - d.startX;
+      if (!d.decided) {
+        if (dyTotal > 10) d.decided = 'tear';
+        else if (dyTotal < -10) d.decided = 'scroll';
+        else if (Math.abs(dxTotal) > 14 && Math.abs(dxTotal) > Math.abs(dyTotal)) d.decided = 'tear';
+      }
+      if (d.decided === 'scroll') {
+        const delta = d.lastY - e.clientY;
+        d.lastY = e.clientY;
+        if (delta) window.scrollTo({ top: window.scrollY + delta, behavior: 'instant' });
+        return;
+      }
+      d.lastY = e.clientY;
+      if (!d.decided) return;
+    }
     // A peel is mostly downward, but a sideways drag counts too, so the
     // curve answers whichever way the corner is pulled.
     const dy = e.clientY - d.startY;
@@ -115,6 +148,12 @@ export default function TearTicket({
   const onStubUp = (e: PointerEvent<HTMLDivElement>) => {
     const d = drag.current;
     if (!d || d.id !== e.pointerId) return;
+    if (d.decided === 'scroll') {
+      drag.current = null;
+      setDragging(false);
+      setPull(0);
+      return;
+    }
     const dy = e.clientY - d.startY;
     const dx = Math.abs(e.clientX - d.startX) * 0.6;
     if (Math.max(dy, dx) >= TEAR_DISTANCE) {
