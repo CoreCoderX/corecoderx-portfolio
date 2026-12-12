@@ -266,6 +266,11 @@ export default function ContactForm({ onType, onLookAt }: ContactFormProps) {
 
   /* measure + keep the track aligned on resize */
   useEffect(() => {
+    // The viewport unmounts while the sent screen shows, so this must
+    // re-run when it remounts (e.g. "Send another message") — otherwise
+    // the fresh track never gets its offset applied and the wrong page
+    // (dimmed/scaled) shows while state says Telegram.
+    if (status === 'sent') return;
     const vp = viewportRef.current;
     if (!vp) return;
     const measure = () => {
@@ -278,10 +283,11 @@ export default function ContactForm({ onType, onLookAt }: ContactFormProps) {
     return () => ro.disconnect();
     // applyOffset reads refs only
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [status]);
 
   /* horizontal trackpad flick = one page */
   useEffect(() => {
+    if (status === 'sent') return; // viewport is unmounted in that branch
     const vp = viewportRef.current;
     if (!vp) return;
     let lock = 0;
@@ -295,7 +301,7 @@ export default function ContactForm({ onType, onLookAt }: ContactFormProps) {
     };
     vp.addEventListener('wheel', onWheel, { passive: false });
     return () => vp.removeEventListener('wheel', onWheel);
-  }, []);
+  }, [status]);
 
   const channel = PAGES[page];
 
