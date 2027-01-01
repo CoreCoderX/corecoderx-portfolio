@@ -67,7 +67,7 @@ export default function ResumeFolder() {
             <div className="flex h-full flex-col justify-between px-6 pt-5 pb-6 sm:px-7">
               <div className="flex items-center justify-between gap-3">
                 <span className="truncate font-[var(--font-mono)] text-[11px] tracking-[0.18em] text-white/65 uppercase">
-                  Curriculum vitae · 2026
+                  Curriculum vitae · 2027
                 </span>
                 <CircleStar
                   className="h-6 w-6 shrink-0 text-white/80"
@@ -86,7 +86,7 @@ export default function ResumeFolder() {
                   </p>
                 </div>
                 <span className="shrink-0 rounded-full border border-white/25 px-3 py-1.5 font-[var(--font-mono)] text-[10px] font-medium tracking-[0.22em] text-white/80 uppercase">
-                  PDF · 2026
+                  PDF · 2027
                 </span>
               </div>
             </div>
@@ -246,8 +246,8 @@ function ResumeReader({ onClose }: { onClose: () => void }) {
               <span className="hidden sm:inline">{PROFILE.name} · Resume</span>
             </p>
             <p className="mt-0.5 truncate font-[var(--font-mono)] text-[9px] tracking-[0.14em] text-[#71717a] uppercase dark:text-zinc-500">
-              <span className="sm:hidden">Resume · 2026</span>
-              <span className="hidden sm:inline">Curriculum vitae · 2026</span>
+              <span className="sm:hidden">Resume · 2027</span>
+              <span className="hidden sm:inline">Curriculum vitae · 2027</span>
             </p>
           </div>
 
